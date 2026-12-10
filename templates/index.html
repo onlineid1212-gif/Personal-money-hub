@@ -126,6 +126,7 @@
   <section id="view-vendor" class="hidden"></section>
   <section id="view-vendors" class="hidden"></section>
   <section id="view-categories" class="hidden"></section>
+  <section id="view-materials" class="hidden"></section>
   <section id="view-more" class="hidden"></section>
   <section id="view-bank" class="hidden"></section>
   <section id="view-account" class="hidden"></section>
@@ -212,13 +213,13 @@ async function load(){
   $('#app').classList.remove('hidden');$('#nav').classList.remove('hidden');
   renderHome(); renderExpenses(); renderConstruction(); renderMore(); renderBank();
   renderInvestments(); renderAssets(); renderLoans(); renderUdhaar(); renderRecurring();
-  renderSearch(); renderReports(); renderVendor(); renderAccount(); renderVendors(); renderCategories();
+  renderSearch(); renderReports(); renderVendor(); renderAccount(); renderVendors(); renderCategories(); renderMaterials();
   show(CUR);
 }
 
 /* ---------- view switching ---------- */
-const VIEWS=['home','expenses','construction','vendor','vendors','categories','more','bank','account','investments','assets','loans','udhaar','recurring','search','reports'];
-const NAVMAP={home:'home',expenses:'expenses',construction:'construction',vendor:'construction',vendors:'construction',more:'more',
+const VIEWS=['home','expenses','construction','vendor','vendors','categories','materials','more','bank','account','investments','assets','loans','udhaar','recurring','search','reports'];
+const NAVMAP={home:'home',expenses:'expenses',construction:'construction',vendor:'construction',vendors:'construction',materials:'construction',more:'more',
   bank:'more',account:'more',investments:'more',assets:'more',loans:'more',udhaar:'more',recurring:'more',search:'more',reports:'more',categories:'more'};
 let CUR='home';
 function show(v){CUR=v;VIEWS.forEach(x=>$('#view-'+x).classList.toggle('hidden',x!==v));
@@ -355,6 +356,7 @@ function openTxnEdit(kind,id){
     <label><span class="lb">Vendor</span><select name="vendor_id">${vendorOpts()}</select></label>
     ${newVendorHTML()}
     <label><span class="lb">Item</span><input name="item" required value="${esc(o.item)}"></label>
+    <label><span class="lb">Material (for overall usage)</span><select name="material">${catOpts(MATERIALS,o.material||guessMaterial(o.item))}</select></label>
     <label><span class="lb">Qty</span><input name="qty" type="number" step="0.01" required value="${o.qty??''}"></label>
     <label><span class="lb">Unit</span><select name="unit">${catOpts([...new Set([o.unit||'bags',...UNITS])],o.unit||'bags')}</select></label>
     <label><span class="lb">Rate ₹</span><input name="rate" type="number" step="0.01" required value="${o.rate??''}"></label>
@@ -623,6 +625,8 @@ function renderConstruction(){
         <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:3px"><span style="font-weight:600">${k}</span>
         <b>${fmt(sp)}${b?' / '+fmt(b.amount):''}</b></div>
         ${b?`<div class="bar"><i class="${sp>+b.amount?'due':sp>=+b.amount*0.8?'warn':'gain'}" style="width:${Math.min(100,Math.round(100*sp/+b.amount))}%"></i></div>`:''}</div>`;}).join('')}</div>
+  ${(()=>{const mats=materialAgg();return mats.length?`<div class="card"><div class="ctitle"><span>Materials used</span><button class="act" onclick="show('materials')">View all</button></div>
+    ${mats.slice(0,4).map(m=>`<button class="erow" onclick="show('materials')"><span class="emain"><span class="etitle">${m.material}</span><span class="esub">${unitsLine(m.units)||'—'}</span></span><span class="eamt">${fmt(m.amount)}</span><span class="chev">›</span></button>`).join('')}</div>`:'';})()}
   ${recent.length?`<div class="card"><div class="ctitle"><span>Recent purchases &amp; payments</span></div>${recent.map(rowHTML).join('')}</div>`:''}`;
 }
 
@@ -856,6 +860,59 @@ function openVendorEdit(id){
 
 /* ================= CATEGORIES (add / edit / remove) ================= */
 const CAT_GROUPS=[['daily','Daily expense categories',()=>DAILY_CATS],['income','Income categories',()=>INCOME_CATS],['construction','Construction / vendor categories',()=>CONSTRUCTION_CATS]];
+/* ================= MATERIALS USED ================= */
+const MATERIALS=['Steel','Cement','Bricks','Sand','Aggregate','Concrete','Wood','Electrical','Plumbing','Paint','Flooring','Hardware','Services','Other'];
+function guessMaterial(item){
+  const s=String(item||'').toLowerCase();
+  if(/jalli|sariya|steel|tmt|iron|rebar/.test(s))return 'Steel';
+  if(/cement/.test(s))return 'Cement';
+  if(/brick|itt/.test(s))return 'Bricks';
+  if(/sand|reta/.test(s))return 'Sand';
+  if(/bajri|aggregate|gitti|gatti|crush/.test(s))return 'Aggregate';
+  if(/rmc|ready.?mix|concrete/.test(s))return 'Concrete';
+  if(/ply|wood|timber|door|frame|chaukhat/.test(s))return 'Wood';
+  if(/pipe|fitting|tap|valve|sanitary|wc|basin/.test(s))return 'Plumbing';
+  if(/wire|cable|switch|socket|mcb|light|fan/.test(s))return 'Electrical';
+  if(/paint|putty|primer|polish/.test(s))return 'Paint';
+  if(/tile|marble|granite|floor/.test(s))return 'Flooring';
+  if(/delivery|transport|labour|labor|mistri|service|rent/.test(s))return 'Services';
+  return 'Other';
+}
+const qtyFmt=n=>{const v=Math.round((+n||0)*10)/10;return v.toLocaleString('en-IN',{maximumFractionDigits:1});};
+function materialAgg(){
+  const map={};
+  PURCHASES.forEach(p=>{
+    const mat=p.material||guessMaterial(p.item);
+    const m=map[mat]||(map[mat]={material:mat,amount:0,count:0,units:{},items:{}});
+    m.amount+=+p.amount||0; m.count++;
+    const unit=(p.unit||'').toLowerCase();
+    if(unit&&unit!=='lot'&&unit!=='other')m.units[unit]=(m.units[unit]||0)+(+p.qty||0);
+    const key=(p.item||'Item').trim();
+    const it=m.items[key]||(m.items[key]={item:key,amount:0,units:{},count:0});
+    it.amount+=+p.amount||0; it.count++;
+    if(unit&&unit!=='lot'&&unit!=='other')it.units[unit]=(it.units[unit]||0)+(+p.qty||0);
+  });
+  return Object.values(map).sort((a,b)=>b.amount-a.amount);
+}
+const unitsLine=u=>Object.entries(u).map(([unit,q])=>`${qtyFmt(q)} ${unit}`).join(' + ');
+function renderMaterials(){
+  const el=$('#view-materials'); if(!el) return;
+  const mats=materialAgg();
+  const total=mats.reduce((s,m)=>s+m.amount,0);
+  el.innerHTML=`
+  <button class="back" onclick="show('construction')">← Construction</button>
+  <div class="vhead"><h1>Materials Used</h1></div>
+  <p class="muted" style="font-size:14px;margin:0 0 12px">Overall quantity used per material, across all vendors and bills. Sizes/rates stay as separate purchase lines — this adds them up. Total purchases ${fmt(total)}.</p>
+  ${mats.length===0?'<div class="card"><p class="muted" style="margin:0">No purchases yet. Material totals appear as you record construction purchases.</p></div>':
+  mats.map(m=>{
+    const mainUnit=Object.entries(m.units).sort((a,b)=>b[1]-a[1])[0];
+    const avg=mainUnit&&mainUnit[1]>0?` · avg ${fmt(Math.round(m.amount/mainUnit[1]*100)/100)}/${mainUnit[0]}`:'';
+    const items=Object.values(m.items).sort((a,b)=>b.amount-a.amount);
+    return `<div class="card"><div class="ctitle"><span>${m.material}</span><span>${fmt(m.amount)}</span></div>
+    <p style="margin:0 0 8px;font-size:15px"><b>${unitsLine(m.units)||'—'}</b><span class="muted">${avg} · ${m.count} purchase${m.count>1?'s':''}</span></p>
+    ${items.map(it=>`<div class="erow"><span class="emain"><span class="etitle">${it.item}</span><span class="esub">${unitsLine(it.units)||'—'}${it.count>1?` · ${it.count} bills`:''}</span></span><span class="eamt">${fmt(it.amount)}</span></div>`).join('')}
+    </div>`;}).join('')}`;
+}
 function renderCategories(){
   const el=$('#view-categories'); if(!el) return;
   el.innerHTML=`
@@ -948,6 +1005,7 @@ function renderMore(){
     <button class="mrow" onclick="show('loans')"><span class="micon">💳</span><span class="emain"><span class="etitle">Loans</span><span class="esub">Outstanding and EMI</span></span><span class="chev">›</span></button>
     <button class="mrow" onclick="show('udhaar')"><span class="micon">🤝</span><span class="emain"><span class="etitle">Udhaar</span><span class="esub">Money given / taken per person</span></span><span class="chev">›</span></button>
     <button class="mrow" onclick="show('vendors')"><span class="micon">🏗️</span><span class="emain"><span class="etitle">Vendors</span><span class="esub">All vendors — view, edit, statements</span></span><span class="chev">›</span></button>
+    <button class="mrow" onclick="show('materials')"><span class="micon">🧱</span><span class="emain"><span class="etitle">Materials Used</span><span class="esub">Overall steel, cement &amp; every material quantity</span></span><span class="chev">›</span></button>
     <button class="mrow" onclick="show('categories')"><span class="micon">🏷️</span><span class="emain"><span class="etitle">Categories</span><span class="esub">Add or edit expense, income & construction categories</span></span><span class="chev">›</span></button>
     <button class="mrow" onclick="show('recurring')"><span class="micon">↻</span><span class="emain"><span class="etitle">Recurring</span><span class="esub">EMI, bills, salary reminders</span></span><span class="chev">›</span></button>
     <button class="mrow" onclick="show('search')"><span class="micon">🔍</span><span class="emain"><span class="etitle">Search</span><span class="esub">Find anything across modules</span></span><span class="chev">›</span></button>
@@ -1156,7 +1214,8 @@ const F=()=>({
    <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" name="negative" style="width:auto;margin:0"> Negative (reduce balance)</label>`,
  purchase:`<label><span class="lb">Date</span><input name="date" type="date" value="${today()}"></label><label><span class="lb">Vendor</span><select name="vendor_id">${vendorOpts()}</select></label>
    ${newVendorHTML()}
-   <label><span class="lb">Item</span><input name="item" required></label>
+   <label><span class="lb">Item</span><input name="item" required placeholder="e.g. Sariya 8mm" oninput="const s=this.form.querySelector('select[name=material]');if(s)s.value=guessMaterial(this.value)"></label>
+   <label><span class="lb">Material (for overall usage)</span><select name="material">${catOpts(MATERIALS,'Other')}</select></label>
    <label><span class="lb">Qty</span><input name="qty" type="number" step="0.01" required></label>
    <label><span class="lb">Unit</span><select name="unit">${catOpts(UNITS,'bags')}</select></label>
    <label><span class="lb">Rate ₹</span><input name="rate" type="number" step="0.01" required></label>
