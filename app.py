@@ -38,7 +38,8 @@ CREATE TABLE IF NOT EXISTS accounts(
 CREATE TABLE IF NOT EXISTS entries(
   id INTEGER PRIMARY KEY, kind TEXT, date TEXT, description TEXT,
   category TEXT, amount REAL, account_id INTEGER, to_account_id INTEGER,
-  mode TEXT, notes TEXT, photo TEXT, created TEXT DEFAULT (datetime('now')));
+  mode TEXT, notes TEXT, photo TEXT, vendor TEXT,
+  created TEXT DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS vendors(
   id INTEGER PRIMARY KEY, name TEXT, type TEXT, phone TEXT);
 CREATE TABLE IF NOT EXISTS purchases(
@@ -78,10 +79,11 @@ def db():
         g.db = sqlite3.connect(DB_PATH)
         g.db.row_factory = sqlite3.Row
         g.db.executescript(SCHEMA)
-        cols = [r[1] for r in g.db.execute("PRAGMA table_info(purchases)")]
-        if "material" not in cols:
-            g.db.execute("ALTER TABLE purchases ADD COLUMN material TEXT")
-            g.db.commit()
+        for table, col in (("purchases", "material"), ("entries", "vendor")):
+            cols = [r[1] for r in g.db.execute(f"PRAGMA table_info({table})")]
+            if col not in cols:
+                g.db.execute(f"ALTER TABLE {table} ADD COLUMN {col} TEXT")
+        g.db.commit()
     return g.db
 
 
@@ -244,10 +246,11 @@ def entries_create():
     d = request.json or {}
     cur = db().execute(
         "INSERT INTO entries(kind,date,description,category,amount,account_id,"
-        "to_account_id,mode,notes,photo) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        "to_account_id,mode,notes,photo,vendor) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
         (d.get("kind", "expense"), d.get("date"), d.get("description"),
          d.get("category"), d.get("amount"), d.get("account_id"),
-         d.get("to_account_id"), d.get("mode"), d.get("notes"), d.get("photo")))
+         d.get("to_account_id"), d.get("mode"), d.get("notes"), d.get("photo"),
+         (d.get("vendor") or "").strip() or None))
     db().commit()
     return jsonify(one("SELECT * FROM entries WHERE id=?", (cur.lastrowid,))), 201
 
@@ -257,7 +260,7 @@ def entries_create():
 def entries_update(rid):
     d = request.json or {}
     cols = ["kind", "date", "description", "category", "amount", "account_id",
-            "to_account_id", "mode", "notes", "photo"]
+            "to_account_id", "mode", "notes", "photo", "vendor"]
     sets = ", ".join(f"{c}=?" for c in cols if c in d)
     if sets:
         db().execute(f"UPDATE entries SET {sets} WHERE id=?",
