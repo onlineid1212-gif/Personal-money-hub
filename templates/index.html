@@ -317,7 +317,7 @@ function allItems(){
   for(const e of ENTRIES)items.push({date:e.date,id:e.id,ord:2,txn:'entry',title:entryTitle(e),sub:entrySub(e),amount:+e.amount||0,sign:entrySign(e)});
   for(const p of PURCHASES){const sub=[dateLabel(p.date)];
     if(p.qty!=null&&p.qty!=='')sub.push(`${p.qty} ${p.unit||''} @ ${fmt(p.rate)}`);
-    if(p.bill_no)sub.push('Bill '+p.bill_no);if(p.stage)sub.push(p.stage);
+    if(p.bill_no)sub.push('Bill '+p.bill_no);
     items.push({date:p.date,id:p.id,ord:1,txn:'purchase',title:`${p.item||'Purchase'} · ${vName(p.vendor_id)}`,sub:sub.join(' · '),amount:+p.amount||0,sign:0});}
   for(const p of PAYMENTS){const sub=[dateLabel(p.date)];
     if(aName(p.account_id))sub.push(aName(p.account_id));if(p.mode)sub.push(p.mode);
@@ -364,7 +364,7 @@ function openTxnEdit(kind,id){
     <label><span class="lb">Unit</span><select name="unit">${catOpts([...new Set([o.unit||'bags',...UNITS])],o.unit||'bags')}</select></label>
     <label><span class="lb">Rate ₹</span><input name="rate" type="number" step="0.01" required value="${o.rate??''}"></label>
     <label><span class="lb">Bill No</span><input name="bill_no" value="${esc(o.bill_no)}"></label>
-    <label><span class="lb">Stage</span><select name="stage">${catOpts(STAGES,o.stage||'Other')}</select></label>`;
+`;
   }else{
     title='Edit Payment';
     fields=`<label><span class="lb">Date</span><input name="date" type="date" value="${o.date||''}"></label>
@@ -443,7 +443,6 @@ function renderHome(){
   const avgOut=sumOut/3, runway=(avgOut>0&&T.liquid>0)?(T.liquid/avgOut):null;
   const c=D.construction, cBudget=+c.budget||0, cArea=+c.area||0, cSpent=T.purchased;
   const cPct=cBudget?Math.round(100*cSpent/cBudget):0;
-  const stages=(c.stages||[]).slice(0,3), maxStage=Math.max(1,...stages.map(s=>+s.s||0));
   const topDues=(D.vendors||[]).filter(v=>v.due>0).sort((a,b)=>b.due-a.due).slice(0,3);
   const dailyCats=catTotals(range), dailyTotal=dailyCats.reduce((s,x)=>s+x.total,0);
   const prevDaily=catTotals(periodRange('lastMonth')).reduce((s,x)=>s+x.total,0);
@@ -507,7 +506,6 @@ function renderHome(){
       <div class="bar"><i class="${cSpent>cBudget?'due':''}" style="width:${Math.min(100,cPct)}%"></i></div>
       <p class="muted" style="font-size:12px;margin:6px 0 0">${fmtC(Math.max(0,cBudget-cSpent))} left${cArea>0&&cSpent>0?` · ${fmt(Math.round(cSpent/cArea))} per sq ft so far`:''}</p>`
     :`<p style="font-size:14px;margin:0">Purchased ${fmt(T.purchased)} · Paid ${fmt(T.paid)}${cArea>0&&cSpent>0?` · ${fmt(Math.round(cSpent/cArea))} per sq ft`:''}</p>`}
-    <div style="margin-top:10px">${stages.map(s=>barRow(s.stage||'Other',+s.s||0,maxStage)).join('')}</div>
     ${topDues.length?`<div style="border-top:1px solid var(--border);padding-top:4px">${topDues.map(v=>srow('Due · '+v.name,fmt(v.due),'due','construction')).join('')}</div>`:''}
     ${D.vendors.length===0?emptyHTML('No vendors yet. Add your cement, steel and labour vendors to track purchases and dues.','Add vendor',"openForm('vendor')"):''}</div>
   <div class="card"><div class="ctitle"><span>Daily expenses · ${range.label}</span><button class="act" onclick="show('expenses')">Open</button></div>
@@ -600,7 +598,6 @@ function purchaseCat(p){const v=vendorOf(p.vendor_id);return (v&&v.type)||'Other
 function renderConstruction(){
   const T=totalsAt(null), c=D.construction, budget=+c.budget||0, area=+c.area||0, spent=T.purchased;
   const pct=budget?Math.round(100*spent/budget):0;
-  const stages=c.stages||[], maxStage=Math.max(1,...stages.map(s=>+s.s||0));
   const catMap={};PURCHASES.forEach(p=>{const k=purchaseCat(p);catMap[k]=(catMap[k]||0)+(+p.amount||0);});
   const catBudgets=BUDGETS.filter(b=>b.scope==='construction');
   const catKeys=[...new Set([...Object.keys(catMap),...catBudgets.map(b=>b.category)])]
@@ -625,7 +622,6 @@ function renderConstruction(){
     D.vendors.map(v=>`<button class="erow" onclick="showVendor(${v.id})"><span class="emain"><span class="etitle">${v.name}</span>
       <span class="esub">${v.type||''} · Purchased ${fmt(v.purchased)} · Paid ${fmt(v.paid)}</span></span>
       <span class="eamt ${v.due>0?'red':'green'}">${v.due>0?fmt(v.due):v.due<0?'Adv '+fmt(-v.due):'Clear'}<span class="cap">due</span></span><span class="chev">›</span></button>`).join('')}</div>
-  ${stages.length?`<div class="card"><div class="ctitle"><span>Stage-wise cost</span></div>${stages.map(s=>barRow(s.stage||'Other',+s.s||0,maxStage)).join('')}</div>`:''}
   <div class="card"><div class="ctitle"><span>Category budget vs actual</span><button class="act" onclick="openForm('budget',{scope:'construction'})">Set budget</button></div>
     ${catKeys.length===0?'<p class="muted" style="font-size:14px;margin:0">Category totals appear as you record purchases. Set a budget per category to track against it.</p>':
     catKeys.map(k=>{const sp=catMap[k]||0,b=catBudgets.find(x=>x.category===k);
@@ -673,7 +669,7 @@ function renderVendor(){
     ${rows.length===0?'<p class="muted" style="font-size:14px;margin:0">No purchases or payments yet.</p>':
     [...rows].reverse().map(r=>{
       const it=r.kind==='purchase'
-        ?{txn:'purchase',id:r.obj.id,date:r.obj.date,title:`${r.obj.item||'Purchase'}${r.obj.qty!=null&&r.obj.qty!==''?` (${r.obj.qty} ${r.obj.unit||''} @ ${fmt(r.obj.rate)})`:''}${r.obj.bill_no?' · Bill '+r.obj.bill_no:''}`,sub:dateLabel(r.obj.date)+(r.obj.stage?' · '+r.obj.stage:''),amount:+r.obj.amount||0,sign:0}
+        ?{txn:'purchase',id:r.obj.id,date:r.obj.date,title:`${r.obj.item||'Purchase'}${r.obj.qty!=null&&r.obj.qty!==''?` (${r.obj.qty} ${r.obj.unit||''} @ ${fmt(r.obj.rate)})`:''}${r.obj.bill_no?' · Bill '+r.obj.bill_no:''}`,sub:dateLabel(r.obj.date),amount:+r.obj.amount||0,sign:0}
         :{txn:'payment',id:r.obj.id,date:r.obj.date,title:`Payment${r.obj.mode?' ('+r.obj.mode+')':''}`,sub:dateLabel(r.obj.date)+(aName(r.obj.account_id)?' · '+aName(r.obj.account_id):''),amount:+r.obj.amount||0,sign:-1};
       return rowHTML(it)+`<p class="runbal">Balance due after: ${fmt(r.running)}</p>`;}).join('')}
   </div>`;
@@ -1090,7 +1086,7 @@ function renderSearchResults(){
       items.push({date:e.date,id:e.id,ord:2,title,sub:entrySub(e),amount:+e.amount||0,sign:entrySign(e)});}
   for(const p of PURCHASES){
     if(`${p.item||''} ${vName(p.vendor_id)}`.toLowerCase().includes(q)||amtHit(p.amount))
-      items.push({date:p.date,id:p.id,ord:1,title:`${p.item||'Purchase'} · ${vName(p.vendor_id)}`,sub:dateLabel(p.date)+(p.stage?' · '+p.stage:''),amount:+p.amount||0,sign:0});}
+      items.push({date:p.date,id:p.id,ord:1,title:`${p.item||'Purchase'} · ${vName(p.vendor_id)}`,sub:dateLabel(p.date),amount:+p.amount||0,sign:0});}
   for(const p of PAYMENTS){
     if(vName(p.vendor_id).toLowerCase().includes(q)||amtHit(p.amount))
       items.push({date:p.date,id:p.id,ord:3,title:'Payment · '+vName(p.vendor_id),sub:dateLabel(p.date),amount:+p.amount||0,sign:-1});}
@@ -1243,7 +1239,6 @@ const F=()=>({
    <label><span class="lb">Unit</span><select name="unit">${catOpts([...new Set(['bags',...UNITS])],UNITS.includes('bags')?'bags':UNITS[0])}</select></label>
    <label><span class="lb">Rate ₹</span><input name="rate" type="number" step="0.01" required></label>
    <label><span class="lb">Bill No</span><input name="bill_no"></label>
-   <label><span class="lb">Stage</span><select name="stage">${catOpts(STAGES,'Structure')}</select></label>
    <label><span class="lb">Bill photo</span><input type="file" id="photoFile" accept="image/*"></label>`,
  payment:`<label><span class="lb">Date</span><input name="date" type="date" value="${today()}"></label><label><span class="lb">Vendor</span><select name="vendor_id">${vendorOpts()}</select></label>
    ${newVendorHTML()}
