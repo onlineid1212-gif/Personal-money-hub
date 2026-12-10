@@ -463,7 +463,7 @@ def dashboard():
 
 # ---------------------------------------------------------------- export / backup
 EXPORTS = {"entries": "entries", "purchases": "purchases", "payments": "payments",
-           "accounts": "accounts", "investments": "investments",
+           "accounts": "accounts", "investments": "investments", "vendors": "vendors",
            "assets": "assets", "loans": "loans", "udhaar": "udhaar"}
 
 
