@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS accounts(
 CREATE TABLE IF NOT EXISTS entries(
   id INTEGER PRIMARY KEY, kind TEXT, date TEXT, description TEXT,
   category TEXT, amount REAL, account_id INTEGER, to_account_id INTEGER,
-  mode TEXT, notes TEXT, photo TEXT, vendor TEXT,
+  mode TEXT, notes TEXT, photo TEXT, vendor TEXT, credit INTEGER DEFAULT 0,
   created TEXT DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS vendors(
   id INTEGER PRIMARY KEY, name TEXT, type TEXT, phone TEXT);
@@ -79,10 +79,12 @@ def db():
         g.db = sqlite3.connect(DB_PATH)
         g.db.row_factory = sqlite3.Row
         g.db.executescript(SCHEMA)
-        for table, col in (("purchases", "material"), ("entries", "vendor")):
+        for table, col, typ in (("purchases", "material", "TEXT"),
+                                ("entries", "vendor", "TEXT"),
+                                ("entries", "credit", "INTEGER DEFAULT 0")):
             cols = [r[1] for r in g.db.execute(f"PRAGMA table_info({table})")]
             if col not in cols:
-                g.db.execute(f"ALTER TABLE {table} ADD COLUMN {col} TEXT")
+                g.db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
         g.db.commit()
     return g.db
 
@@ -114,13 +116,14 @@ def account_balance(acc):
     money_in = q("SELECT SUM(amount) FROM entries WHERE kind='money_in' AND account_id=?", (aid,))
     adj = q("SELECT SUM(amount) FROM entries WHERE kind='adjustment' AND account_id=?", (aid,))
     spent = q("SELECT SUM(amount) FROM entries WHERE kind='expense' AND account_id=?", (aid,))
+    settled = q("SELECT SUM(amount) FROM entries WHERE kind='settle' AND account_id=?", (aid,))
     paid = q("SELECT SUM(amount) FROM payments WHERE account_id=?", (aid,))
     t_out = q("SELECT SUM(amount) FROM entries WHERE kind='transfer' AND account_id=?", (aid,))
     t_in = q("SELECT SUM(amount) FROM entries WHERE kind='transfer' AND to_account_id=?", (aid,))
     opening = acc["opening_balance"] or 0
     if acc["type"] == "Credit Card":  # balance = due
-        return opening + spent - t_in
-    return opening + money_in + adj - spent - paid - t_out + t_in
+        return opening + spent + settled - t_in
+    return opening + money_in + adj - spent - settled - paid - t_out + t_in
 
 
 def vendor_totals(vid):
@@ -246,11 +249,11 @@ def entries_create():
     d = request.json or {}
     cur = db().execute(
         "INSERT INTO entries(kind,date,description,category,amount,account_id,"
-        "to_account_id,mode,notes,photo,vendor) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        "to_account_id,mode,notes,photo,vendor,credit) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
         (d.get("kind", "expense"), d.get("date"), d.get("description"),
          d.get("category"), d.get("amount"), d.get("account_id"),
          d.get("to_account_id"), d.get("mode"), d.get("notes"), d.get("photo"),
-         (d.get("vendor") or "").strip() or None))
+         (d.get("vendor") or "").strip() or None, 1 if d.get("credit") else 0))
     db().commit()
     return jsonify(one("SELECT * FROM entries WHERE id=?", (cur.lastrowid,))), 201
 
@@ -260,7 +263,7 @@ def entries_create():
 def entries_update(rid):
     d = request.json or {}
     cols = ["kind", "date", "description", "category", "amount", "account_id",
-            "to_account_id", "mode", "notes", "photo", "vendor"]
+            "to_account_id", "mode", "notes", "photo", "vendor", "credit"]
     sets = ", ".join(f"{c}=?" for c in cols if c in d)
     if sets:
         db().execute(f"UPDATE entries SET {sets} WHERE id=?",
@@ -571,6 +574,23 @@ def dashboard():
         v.update(vendor_totals(v["id"]))
         vends.append(v)
     vendor_due = sum(v["due"] for v in vends)
+    household = {}
+    for r in rows("SELECT vendor, kind, SUM(amount) s, MIN(date) oldest FROM entries "
+                  "WHERE vendor IS NOT NULL AND vendor != '' "
+                  "AND ((kind='expense' AND credit=1) OR kind='settle') "
+                  "GROUP BY vendor, kind"):
+        h = household.setdefault(r["vendor"], {"vendor": r["vendor"],
+                                               "credit_total": 0, "settled": 0,
+                                               "oldest": None})
+        if r["kind"] == "expense":
+            h["credit_total"] = r["s"] or 0
+            h["oldest"] = r["oldest"]
+        else:
+            h["settled"] = r["s"] or 0
+    household_vendors = sorted(
+        ({**h, "due": h["credit_total"] - h["settled"]} for h in household.values()),
+        key=lambda h: -h["due"])
+    household_due = sum(h["due"] for h in household_vendors)
     people = {}
     for r in rows("SELECT DISTINCT person FROM udhaar"):
         people[r["person"]] = udhaar_balance(r["person"])
@@ -589,7 +609,7 @@ def dashboard():
                    "WHERE strftime('%Y-%m',date)=strftime('%Y-%m','now')")
     month_in = m("SELECT SUM(amount) FROM entries WHERE kind='money_in' "
                  "AND strftime('%Y-%m',date)=strftime('%Y-%m','now')")
-    liquid = bank_total + inv_value - vendor_due - loans_total - card_due
+    liquid = bank_total + inv_value - vendor_due - household_due - loans_total - card_due
     net_worth = liquid + assets_total + fd_total + to_receive
     return jsonify({
         "accounts": accs, "bank_total": bank_total, "fd_total": fd_total,
@@ -597,6 +617,7 @@ def dashboard():
         "inv_invested": inv_invested, "inv_gain": inv_value - inv_invested,
         "assets_total": assets_total, "loans_total": loans_total,
         "vendors": vends, "vendor_due": vendor_due, "udhaar": people,
+        "household_vendors": household_vendors, "household_due": household_due,
         "to_receive": to_receive, "liquid": liquid, "net_worth": net_worth,
         "construction": {"budget": c_budget, "area": c_area, "spent": c_spent,
                          "per_sqft": (c_spent / c_area) if c_area else 0,
