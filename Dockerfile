@@ -8,9 +8,10 @@ COPY app.py .
 COPY templates ./templates
 COPY static ./static
 
-# Run as non-root; /app/data is the mounted volume (DB + uploads live there)
-RUN useradd -m appuser && mkdir -p /app/data/uploads && chown -R appuser /app
-USER appuser
+# /app/data is the mounted volume (DB + uploads live there). Runs as root:
+# NAS hosts (ZimaOS) create the bind-mounted data dir owned by root, and a
+# non-root container user cannot write to it (PermissionError on first run).
+RUN mkdir -p /app/data/uploads
 
 ENV PORT=8080 DATA_DIR=/app/data
 EXPOSE 8080
