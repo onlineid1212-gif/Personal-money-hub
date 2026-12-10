@@ -302,6 +302,23 @@ def purchase_list():
     return jsonify(rows("SELECT * FROM purchases ORDER BY date DESC, id DESC"))
 
 
+@app.put("/api/purchases/<int:rid>")
+@login_required
+def purchase_update(rid):
+    d = request.json or {}
+    cur = one("SELECT * FROM purchases WHERE id=?", (rid,))
+    if not cur:
+        return jsonify({"error": "not found"}), 404
+    merged = {**cur, **{k: d[k] for k in d if k in cur and k != "id"}}
+    merged["amount"] = (merged.get("qty") or 0) * (merged.get("rate") or 0)
+    cols = ["vendor_id", "date", "item", "qty", "unit", "rate", "amount",
+            "bill_no", "stage", "notes", "photo"]
+    db().execute(f"UPDATE purchases SET {', '.join(c + '=?' for c in cols)} WHERE id=?",
+                 [merged.get(c) for c in cols] + [rid])
+    db().commit()
+    return jsonify(one("SELECT * FROM purchases WHERE id=?", (rid,)))
+
+
 @app.delete("/api/purchases/<int:rid>")
 @login_required
 def purchase_delete(rid):
@@ -326,6 +343,19 @@ def payment_create():
 @login_required
 def payment_list():
     return jsonify(rows("SELECT * FROM payments ORDER BY date DESC, id DESC"))
+
+
+@app.put("/api/payments/<int:rid>")
+@login_required
+def payment_update(rid):
+    d = request.json or {}
+    cols = ["vendor_id", "date", "amount", "account_id", "mode", "notes"]
+    sets = ", ".join(f"{c}=?" for c in cols if c in d)
+    if sets:
+        db().execute(f"UPDATE payments SET {sets} WHERE id=?",
+                     [d[c] for c in cols if c in d] + [rid])
+        db().commit()
+    return jsonify(one("SELECT * FROM payments WHERE id=?", (rid,)))
 
 
 @app.delete("/api/payments/<int:rid>")
