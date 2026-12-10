@@ -1,1 +1,21 @@
-RlJPTSBweXRob246My4xMi1zbGltCgpXT1JLRElSIC9hcHAKQ09QWSByZXF1aXJlbWVudHMudHh0IC4KUlVOIHBpcCBpbnN0YWxsIC0tbm8tY2FjaGUtZGlyIC1yIHJlcXVpcmVtZW50cy50eHQKCkNPUFkgYXBwLnB5IC4KQ09QWSB0ZW1wbGF0ZXMgLi90ZW1wbGF0ZXMKQ09QWSBzdGF0aWMgLi9zdGF0aWMKCiMgUnVuIGFzIG5vbi1yb290OyAvYXBwL2RhdGEgaXMgdGhlIG1vdW50ZWQgdm9sdW1lIChEQiArIHVwbG9hZHMgbGl2ZSB0aGVyZSkKUlVOIHVzZXJhZGQgLW0gYXBwdXNlciAmJiBta2RpciAtcCAvYXBwL2RhdGEvdXBsb2FkcyAmJiBjaG93biAtUiBhcHB1c2VyIC9hcHAKVVNFUiBhcHB1c2VyCgpFTlYgUE9SVD04MDgwIERBVEFfRElSPS9hcHAvZGF0YQpFWFBPU0UgODA4MAoKSEVBTFRIQ0hFQ0sgLS1pbnRlcnZhbD0zMHMgLS10aW1lb3V0PTVzIC0tcmV0cmllcz0zIFwKICBDTUQgcHl0aG9uIC1jICJpbXBvcnQgdXJsbGliLnJlcXVlc3Q7IHVybGxpYi5yZXF1ZXN0LnVybG9wZW4oJ2h0dHA6Ly9sb2NhbGhvc3Q6ODA4MC9oZWFsdGgnKSIKCkNNRCBbInNoIiwgIi1jIiwgImd1bmljb3JuIC0tYmluZCAwLjAuMC4wOiR7UE9SVDotODA4MH0gLS13b3JrZXJzIDEgYXBwOmFwcCJdCg==
+FROM python:3.12-slim
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY app.py .
+COPY templates ./templates
+COPY static ./static
+
+# Run as non-root; /app/data is the mounted volume (DB + uploads live there)
+RUN useradd -m appuser && mkdir -p /app/data/uploads && chown -R appuser /app
+USER appuser
+
+ENV PORT=8080 DATA_DIR=/app/data
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"
+
+CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:${PORT:-8080} --workers 1 app:app"]
