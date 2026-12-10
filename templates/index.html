@@ -209,7 +209,8 @@ async function load(){
   try{const cats=await api('/api/categories');
     if(cats.daily&&cats.daily.length)DAILY_CATS=cats.daily;
     if(cats.construction&&cats.construction.length)CONSTRUCTION_CATS=cats.construction;
-    if(cats.income&&cats.income.length)INCOME_CATS=cats.income;}catch(e){}
+    if(cats.income&&cats.income.length)INCOME_CATS=cats.income;
+    if(cats.material&&cats.material.length)MATERIALS=cats.material;}catch(e){}
   $('#app').classList.remove('hidden');$('#nav').classList.remove('hidden');
   renderHome(); renderExpenses(); renderConstruction(); renderMore(); renderBank();
   renderInvestments(); renderAssets(); renderLoans(); renderUdhaar(); renderRecurring();
@@ -356,7 +357,7 @@ function openTxnEdit(kind,id){
     <label><span class="lb">Vendor</span><select name="vendor_id">${vendorOpts()}</select></label>
     ${newVendorHTML()}
     <label><span class="lb">Item</span><input name="item" required value="${esc(o.item)}"></label>
-    <label><span class="lb">Material (for overall usage)</span><select name="material">${catOpts(MATERIALS,o.material||guessMaterial(o.item))}</select></label>
+    <label><span class="lb">Material (for overall usage)</span><select name="material">${catOpts([...new Set([(o.material||guessMaterial(o.item)),...MATERIALS])],o.material||guessMaterial(o.item))}</select></label>
     <label><span class="lb">Qty</span><input name="qty" type="number" step="0.01" required value="${o.qty??''}"></label>
     <label><span class="lb">Unit</span><select name="unit">${catOpts([...new Set([o.unit||'bags',...UNITS])],o.unit||'bags')}</select></label>
     <label><span class="lb">Rate ₹</span><input name="rate" type="number" step="0.01" required value="${o.rate??''}"></label>
@@ -859,10 +860,14 @@ function openVendorEdit(id){
 }
 
 /* ================= CATEGORIES (add / edit / remove) ================= */
-const CAT_GROUPS=[['daily','Daily expense categories',()=>DAILY_CATS],['income','Income categories',()=>INCOME_CATS],['construction','Construction / vendor categories',()=>CONSTRUCTION_CATS]];
+const CAT_GROUPS=[['daily','Daily expense categories',()=>DAILY_CATS],['income','Income categories',()=>INCOME_CATS],['construction','Construction / vendor categories',()=>CONSTRUCTION_CATS],['material','Materials (overall usage)',()=>MATERIALS]];
 /* ================= MATERIALS USED ================= */
-const MATERIALS=['Steel','Cement','Bricks','Sand','Aggregate','Concrete','Wood','Electrical','Plumbing','Paint','Flooring','Hardware','Services','Other'];
+let MATERIALS=['Steel','Cement','Bricks','Sand','Aggregate','Concrete','Wood','Electrical','Plumbing','Paint','Flooring','Hardware','Services','Other'];
 function guessMaterial(item){
+  const g=guessMaterialRaw(item);
+  return MATERIALS.includes(g)?g:(MATERIALS.includes('Other')?'Other':MATERIALS[0]);
+}
+function guessMaterialRaw(item){
   const s=String(item||'').toLowerCase();
   if(/jalli|sariya|steel|tmt|iron|rebar/.test(s))return 'Steel';
   if(/cement/.test(s))return 'Cement';
@@ -926,9 +931,9 @@ function renderCategories(){
     <div style="display:flex;gap:8px;margin-top:10px">
       <input id="newcat-${scope}" placeholder="New category name" style="flex:1">
       <button class="btn" onclick="catAdd('${scope}')">Add</button></div>
-    <p class="muted" style="font-size:12px;margin:8px 0 0">Renaming also updates past entries, budgets${scope==='construction'?' and vendor categories':''}. Removing only removes it from the pick lists — past entries keep their label.</p></div>`;}).join('')}`;
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Renaming also updates past entries, budgets${scope==='construction'?' and vendor categories':scope==='material'?' and all purchases using that material':''}. Removing only removes it from the pick lists — past entries keep their label.</p></div>`;}).join('')}`;
 }
-function catList(scope){return scope==='daily'?DAILY_CATS:scope==='income'?INCOME_CATS:CONSTRUCTION_CATS;}
+function catList(scope){return scope==='daily'?DAILY_CATS:scope==='income'?INCOME_CATS:scope==='material'?MATERIALS:CONSTRUCTION_CATS;}
 async function catSave(scope){
   const r=await api('/api/categories',{method:'POST',body:JSON.stringify({scope,categories:catList(scope)})});
   if(r&&r.error){alert(r.error);return false;}
@@ -945,6 +950,13 @@ async function catRename(scope,idx){
   const name=(prompt('Rename category',old)||'').trim(); if(!name||name===old) return;
   const r=await api('/api/categories/rename',{method:'POST',body:JSON.stringify({scope,old,new:name})});
   if(r&&r.error){alert(r.error);return;}
+  if(scope==='material'){
+    // older purchases may have no stored material (grouped by name guess) — pin them to the new name
+    for(const p of PURCHASES){
+      if(!p.material&&guessMaterialRaw(p.item)===old)
+        await api('/api/purchases/'+p.id,{method:'PUT',body:JSON.stringify({material:name})});
+    }
+  }
   load();
 }
 async function catRemove(scope,idx){
@@ -1215,7 +1227,7 @@ const F=()=>({
  purchase:`<label><span class="lb">Date</span><input name="date" type="date" value="${today()}"></label><label><span class="lb">Vendor</span><select name="vendor_id">${vendorOpts()}</select></label>
    ${newVendorHTML()}
    <label><span class="lb">Item</span><input name="item" required placeholder="e.g. Sariya 8mm" oninput="const s=this.form.querySelector('select[name=material]');if(s)s.value=guessMaterial(this.value)"></label>
-   <label><span class="lb">Material (for overall usage)</span><select name="material">${catOpts(MATERIALS,'Other')}</select></label>
+   <label><span class="lb">Material (for overall usage)</span><select name="material">${catOpts([...new Set(['Other',...MATERIALS])],MATERIALS.includes('Other')?'Other':MATERIALS[0])}</select></label>
    <label><span class="lb">Qty</span><input name="qty" type="number" step="0.01" required></label>
    <label><span class="lb">Unit</span><select name="unit">${catOpts(UNITS,'bags')}</select></label>
    <label><span class="lb">Rate ₹</span><input name="rate" type="number" step="0.01" required></label>
