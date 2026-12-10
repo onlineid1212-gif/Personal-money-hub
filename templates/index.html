@@ -1029,6 +1029,38 @@ const accOpts=()=>(D&&D.accounts||[]).filter(a=>['Savings','Current','Cash','Cre
 const allAccOpts=()=>(D&&D.accounts||[]).map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
 const vendorOpts=()=>(D&&D.vendors||[]).map(v=>`<option value="${v.id}">${v.name}</option>`).join('');
 const catOpts=(list,sel)=>list.map(c=>`<option ${sel===c?'selected':''}>${c}</option>`).join('');
+const newVendorHTML=()=>`<div style="margin:-4px 0 10px">
+  <button type="button" class="btn-line" style="width:100%" onclick="toggleNewVendor(this)">+ New vendor</button>
+  <div class="nvBox hidden" style="border:1px dashed var(--border);border-radius:12px;padding:10px;margin-top:8px">
+    <label><span class="lb">New vendor name</span><input class="nv-name" placeholder="e.g. Gupta Steel Traders"></label>
+    <label><span class="lb">Category</span><select class="nv-type">${catOpts(CONSTRUCTION_CATS)}</select></label>
+    <label><span class="lb">Phone</span><input class="nv-phone"></label>
+    <button type="button" class="btn" style="width:100%" onclick="saveNewVendor(this)">Add vendor &amp; select</button>
+  </div></div>`;
+function toggleNewVendor(btn){
+  const box=btn.parentElement.querySelector('.nvBox');
+  box.classList.toggle('hidden');
+  if(!box.classList.contains('hidden')){const n=box.querySelector('.nv-name');if(n)n.focus();}
+}
+async function saveNewVendor(btn){
+  const box=btn.closest('.nvBox');
+  const name=(box.querySelector('.nv-name').value||'').trim();
+  if(!name){alert('Enter the vendor name.');return;}
+  const type=box.querySelector('.nv-type').value;
+  const phone=(box.querySelector('.nv-phone').value||'').trim();
+  btn.disabled=true;
+  try{
+    const v=await api('/api/vendors',{method:'POST',body:JSON.stringify({name,type,phone})});
+    if(v&&v.error){alert(v.error);btn.disabled=false;return;}
+    if(D&&D.vendors)D.vendors.push({id:v.id,name:v.name,type:v.type,phone:v.phone,purchased:0,paid:0,due:0});
+    const form=btn.closest('form');
+    if(form){const sel=form.querySelector('select[name=vendor_id]');
+      if(sel){sel.innerHTML=vendorOpts();sel.value=v.id;}}
+    box.classList.add('hidden');
+    box.querySelector('.nv-name').value='';box.querySelector('.nv-phone').value='';
+  }catch(e){alert('Could not add vendor. Try again.');}
+  btn.disabled=false;
+}
 let ADD_TYPE='expense', ADD_PRESET={};
 const TITLES={expense:'Daily Expense',money_in:'Money In',transfer:'Transfer (own accounts)',adjustment:'Adjustment',
   purchase:'Construction Purchase',payment:'Construction Payment',account:'Bank / Cash Account',vendor:'Vendor',
@@ -1052,6 +1084,7 @@ const F=()=>({
    <label><span class="lb">Amount ₹</span><input name="amount" type="number" step="0.01" required></label>
    <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" name="negative" style="width:auto;margin:0"> Negative (reduce balance)</label>`,
  purchase:`<label><span class="lb">Date</span><input name="date" type="date" value="${today()}"></label><label><span class="lb">Vendor</span><select name="vendor_id">${vendorOpts()}</select></label>
+   ${newVendorHTML()}
    <label><span class="lb">Item</span><input name="item" required></label>
    <label><span class="lb">Qty</span><input name="qty" type="number" step="0.01" required></label>
    <label><span class="lb">Unit</span><select name="unit">${catOpts(UNITS,'bags')}</select></label>
@@ -1060,6 +1093,7 @@ const F=()=>({
    <label><span class="lb">Stage</span><select name="stage">${catOpts(STAGES,'Structure')}</select></label>
    <label><span class="lb">Bill photo</span><input type="file" id="photoFile" accept="image/*"></label>`,
  payment:`<label><span class="lb">Date</span><input name="date" type="date" value="${today()}"></label><label><span class="lb">Vendor</span><select name="vendor_id">${vendorOpts()}</select></label>
+   ${newVendorHTML()}
    <label><span class="lb">Amount ₹</span><input name="amount" type="number" step="0.01" required></label>
    <label><span class="lb">Paid From</span><select name="account_id">${accOpts()}</select></label>
    <label><span class="lb">Mode</span><select name="mode">${catOpts(MODES)}</select></label>`,
