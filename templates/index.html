@@ -311,20 +311,80 @@ function entrySign(e){if(e.kind==='money_in')return 1;if(e.kind==='transfer')ret
   if(e.kind==='adjustment')return e.amount>=0?1:-1;return -1;}
 function allItems(){
   const items=[];
-  for(const e of ENTRIES)items.push({date:e.date,id:e.id,ord:2,title:entryTitle(e),sub:entrySub(e),amount:+e.amount||0,sign:entrySign(e)});
+  for(const e of ENTRIES)items.push({date:e.date,id:e.id,ord:2,txn:'entry',title:entryTitle(e),sub:entrySub(e),amount:+e.amount||0,sign:entrySign(e)});
   for(const p of PURCHASES){const sub=[dateLabel(p.date)];
     if(p.qty!=null&&p.qty!=='')sub.push(`${p.qty} ${p.unit||''} @ ${fmt(p.rate)}`);
     if(p.bill_no)sub.push('Bill '+p.bill_no);if(p.stage)sub.push(p.stage);
-    items.push({date:p.date,id:p.id,ord:1,title:`${p.item||'Purchase'} · ${vName(p.vendor_id)}`,sub:sub.join(' · '),amount:+p.amount||0,sign:0});}
+    items.push({date:p.date,id:p.id,ord:1,txn:'purchase',title:`${p.item||'Purchase'} · ${vName(p.vendor_id)}`,sub:sub.join(' · '),amount:+p.amount||0,sign:0});}
   for(const p of PAYMENTS){const sub=[dateLabel(p.date)];
     if(aName(p.account_id))sub.push(aName(p.account_id));if(p.mode)sub.push(p.mode);
-    items.push({date:p.date,id:p.id,ord:3,title:'Payment · '+vName(p.vendor_id),sub:sub.join(' · '),amount:+p.amount||0,sign:-1});}
+    items.push({date:p.date,id:p.id,ord:3,txn:'payment',title:'Payment · '+vName(p.vendor_id),sub:sub.join(' · '),amount:+p.amount||0,sign:-1});}
   return items.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.ord-a.ord)||(b.id-a.id));
 }
 function rowHTML(it){
   const amt=(it.sign>0?'+':it.sign<0?'−':'')+fmt(Math.abs(it.amount));
   const cls=it.sign>0?'green':it.sign<0?'':'muted';
-  return `<div class="erow"><span class="emain"><span class="etitle">${it.title}</span><span class="esub">${it.sub}</span></span><span class="eamt ${cls}">${amt}</span></div>`;
+  const btns=it.txn?`<button class="ghost" onclick="openTxnEdit('${it.txn}',${it.id})" aria-label="Edit transaction">✎</button><button class="ghost" onclick="delTxn('${it.txn}',${it.id})" aria-label="Delete transaction">✕</button>`:'';
+  return `<div class="erow"><span class="emain"><span class="etitle">${it.title}</span><span class="esub">${it.sub}</span></span><span class="eamt ${cls}">${amt}</span>${btns}</div>`;
+}
+async function delTxn(kind,id){
+  const label=kind==='purchase'?'purchase':kind==='payment'?'payment':'entry';
+  if(!confirm(`Delete this ${label}? Balances and vendor due will recalculate automatically.`))return;
+  await api(`/api/${kind==='entry'?'entries':kind+'s'}/${id}`,{method:'DELETE'});
+  load();
+}
+function openTxnEdit(kind,id){
+  const src=kind==='entry'?ENTRIES:kind==='purchase'?PURCHASES:PAYMENTS;
+  const o=src.find(x=>x.id===id); if(!o) return;
+  const esc=s=>String(s==null?'':s).replace(/"/g,'&quot;');
+  let fields='', title='';
+  if(kind==='entry'){
+    title='Edit '+(o.kind==='money_in'?'Money In':o.kind==='transfer'?'Transfer':o.kind==='adjustment'?'Adjustment':'Expense');
+    const cats=o.kind==='money_in'?INCOME_CATS:DAILY_CATS;
+    fields=`<label><span class="lb">Date</span><input name="date" type="date" value="${o.date||''}"></label>
+    <label><span class="lb">Description</span><input name="description" value="${esc(o.description)}"></label>
+    ${(o.kind==='expense'||o.kind==='money_in')?`<label><span class="lb">Category</span><select name="category">${catOpts([...new Set([o.category||'Other',...cats])],o.category||'Other')}</select></label>`:''}
+    <label><span class="lb">Amount ₹</span><input name="amount" type="number" step="0.01" required value="${o.amount??''}"></label>
+    <label><span class="lb">${o.kind==='expense'?'Paid From':'Account'}</span><select name="account_id">${o.kind==='expense'?accOpts():allAccOpts()}</select></label>
+    ${o.kind==='transfer'?`<label><span class="lb">To</span><select name="to_account_id">${allAccOpts()}</select></label>`:''}
+    <label><span class="lb">Mode</span><select name="mode">${catOpts(MODES,o.mode||'UPI')}</select></label>
+    <label><span class="lb">Notes</span><input name="notes" value="${esc(o.notes)}"></label>`;
+  }else if(kind==='purchase'){
+    title='Edit Purchase';
+    fields=`<label><span class="lb">Date</span><input name="date" type="date" value="${o.date||''}"></label>
+    <label><span class="lb">Vendor</span><select name="vendor_id">${vendorOpts()}</select></label>
+    ${newVendorHTML()}
+    <label><span class="lb">Item</span><input name="item" required value="${esc(o.item)}"></label>
+    <label><span class="lb">Qty</span><input name="qty" type="number" step="0.01" required value="${o.qty??''}"></label>
+    <label><span class="lb">Unit</span><select name="unit">${catOpts([...new Set([o.unit||'bags',...UNITS])],o.unit||'bags')}</select></label>
+    <label><span class="lb">Rate ₹</span><input name="rate" type="number" step="0.01" required value="${o.rate??''}"></label>
+    <label><span class="lb">Bill No</span><input name="bill_no" value="${esc(o.bill_no)}"></label>
+    <label><span class="lb">Stage</span><select name="stage">${catOpts(STAGES,o.stage||'Other')}</select></label>`;
+  }else{
+    title='Edit Payment';
+    fields=`<label><span class="lb">Date</span><input name="date" type="date" value="${o.date||''}"></label>
+    <label><span class="lb">Vendor</span><select name="vendor_id">${vendorOpts()}</select></label>
+    ${newVendorHTML()}
+    <label><span class="lb">Amount ₹</span><input name="amount" type="number" step="0.01" required value="${o.amount??''}"></label>
+    <label><span class="lb">Paid From</span><select name="account_id">${accOpts()}</select></label>
+    <label><span class="lb">Mode</span><select name="mode">${catOpts(MODES,o.mode||'UPI')}</select></label>
+    <label><span class="lb">For what (optional)</span><input name="notes" value="${esc(o.notes)}"></label>`;
+  }
+  $('#dlgTitle').textContent=title;
+  $('#dlgBody').innerHTML=`<form id="txnEditForm" method="dialog">${fields}
+    <button class="btn" type="submit" style="width:100%">Save changes</button>
+    <button class="btn-line" type="button" style="width:100%;margin-top:8px;color:var(--due)" onclick="addDlg.close();delTxn('${kind}',${id})">Delete this ${kind==='entry'?'entry':kind}</button></form>`;
+  const form=$('#txnEditForm');
+  if(o.vendor_id!=null){const s=form.querySelector('select[name=vendor_id]');if(s)s.value=o.vendor_id;}
+  if(o.account_id!=null){const s=form.querySelector('select[name=account_id]');if(s)s.value=o.account_id;}
+  if(o.to_account_id!=null){const s=form.querySelector('select[name=to_account_id]');if(s)s.value=o.to_account_id;}
+  form.onsubmit=async ev=>{ev.preventDefault();
+    const data=Object.fromEntries(new FormData(form).entries());
+    ['amount','qty','rate'].forEach(k=>{if(data[k]!==undefined&&data[k]!=='')data[k]=+data[k];});
+    ['vendor_id','account_id','to_account_id'].forEach(k=>{if(data[k])data[k]=+data[k];});
+    await api(`/api/${kind==='entry'?'entries':kind+'s'}/${id}`,{method:'PUT',body:JSON.stringify(data)});
+    addDlg.close(); load();};
+  openDlg();
 }
 function barRow(label,value,max,color){
   return `<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px">
@@ -488,7 +548,7 @@ function expListHTML(){
   return Object.keys(groups).sort().reverse().map(d=>{
     const day=groups[d], tot=day.reduce((s,e)=>s+(+e.amount||0),0);
     return `<p class="lab" style="margin:12px 0 2px">${dateLabel(d)} · ${fmt(tot)}</p>`+
-      day.map(e=>`<div class="erow"><span class="emain"><span class="etitle">${e.description||e.category||'Expense'}</span><span class="esub">${entrySub(e,false)}</span></span><span class="eamt">−${fmt(Math.abs(+e.amount||0))}</span><button class="ghost" onclick="delEntry(${e.id})" aria-label="Delete">✕</button></div>`).join('');
+      day.map(e=>`<div class="erow"><span class="emain"><span class="etitle">${e.description||e.category||'Expense'}</span><span class="esub">${entrySub(e,false)}</span></span><span class="eamt">−${fmt(Math.abs(+e.amount||0))}</span><button class="ghost" onclick="openTxnEdit('entry',${e.id})" aria-label="Edit entry">✎</button><button class="ghost" onclick="delEntry(${e.id})" aria-label="Delete">✕</button></div>`).join('');
   }).join('');
 }
 function renderExpenses(){
@@ -601,8 +661,8 @@ function renderVendor(){
     ${rows.length===0?'<p class="muted" style="font-size:14px;margin:0">No purchases or payments yet.</p>':
     [...rows].reverse().map(r=>{
       const it=r.kind==='purchase'
-        ?{date:r.obj.date,title:`${r.obj.item||'Purchase'}${r.obj.qty!=null&&r.obj.qty!==''?` (${r.obj.qty} ${r.obj.unit||''} @ ${fmt(r.obj.rate)})`:''}${r.obj.bill_no?' · Bill '+r.obj.bill_no:''}`,sub:dateLabel(r.obj.date)+(r.obj.stage?' · '+r.obj.stage:''),amount:+r.obj.amount||0,sign:0}
-        :{date:r.obj.date,title:`Payment${r.obj.mode?' ('+r.obj.mode+')':''}`,sub:dateLabel(r.obj.date)+(aName(r.obj.account_id)?' · '+aName(r.obj.account_id):''),amount:+r.obj.amount||0,sign:-1};
+        ?{txn:'purchase',id:r.obj.id,date:r.obj.date,title:`${r.obj.item||'Purchase'}${r.obj.qty!=null&&r.obj.qty!==''?` (${r.obj.qty} ${r.obj.unit||''} @ ${fmt(r.obj.rate)})`:''}${r.obj.bill_no?' · Bill '+r.obj.bill_no:''}`,sub:dateLabel(r.obj.date)+(r.obj.stage?' · '+r.obj.stage:''),amount:+r.obj.amount||0,sign:0}
+        :{txn:'payment',id:r.obj.id,date:r.obj.date,title:`Payment${r.obj.mode?' ('+r.obj.mode+')':''}`,sub:dateLabel(r.obj.date)+(aName(r.obj.account_id)?' · '+aName(r.obj.account_id):''),amount:+r.obj.amount||0,sign:-1};
       return rowHTML(it)+`<p class="runbal">Balance due after: ${fmt(r.running)}</p>`;}).join('')}
   </div>`;
 }
@@ -677,8 +737,8 @@ function renderAccount(){
     ${rows.length===0?'<p class="muted" style="font-size:14px;margin:0">No entries for this account yet.</p>':
     [...rows].reverse().map(r=>{
       const it=r.kind==='entry'
-        ?{title:entryTitle(r.obj),sub:entrySub(r.obj),amount:Math.abs(+r.obj.amount||0),sign:r.delta>0?1:r.delta<0?-1:0}
-        :{title:'Payment · '+vName(r.obj.vendor_id),sub:dateLabel(r.obj.date)+(r.obj.mode?' · '+r.obj.mode:''),amount:Math.abs(+r.obj.amount||0),sign:-1};
+        ?{txn:'entry',id:r.obj.id,title:entryTitle(r.obj),sub:entrySub(r.obj),amount:Math.abs(+r.obj.amount||0),sign:r.delta>0?1:r.delta<0?-1:0}
+        :{txn:'payment',id:r.obj.id,title:'Payment · '+vName(r.obj.vendor_id),sub:dateLabel(r.obj.date)+(r.obj.mode?' · '+r.obj.mode:''),amount:Math.abs(+r.obj.amount||0),sign:-1};
       return rowHTML(it)+`<p class="runbal">Balance after: ${fmt(r.running)}</p>`;}).join('')}
   </div>`;
 }
