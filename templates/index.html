@@ -54,6 +54,8 @@
     padding:10px 14px;cursor:pointer;font-weight:700;font-family:inherit;font-size:14px}
   button.sm{padding:6px 12px;border-radius:999px;font-size:12px}
   .ghost{background:none;border:none;color:var(--dim);cursor:pointer;font-size:14px;padding:4px 6px}
+  .dragHandle{cursor:grab;padding:6px 10px 6px 2px;color:var(--dim);touch-action:none;font-size:18px;line-height:1;user-select:none;-webkit-user-select:none}
+  .catrow.dragging{position:relative;z-index:5;opacity:.92;background:var(--surface);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
   input,select,textarea{width:100%;padding:10px;margin:4px 0 10px;border:1px solid var(--border);border-radius:10px;
     font-size:15px;background:var(--surface);color:var(--text);font-family:inherit}
   label{display:block;font-size:14px}
@@ -928,13 +930,59 @@ function renderCategories(){
   <div class="vhead"><h1>Categories</h1></div>
   ${CAT_GROUPS.map(([scope,title,get])=>{const cats=get();return `
   <div class="card"><div class="ctitle"><span>${title}</span></div>
-    ${cats.map((c,i)=>`<div class="erow"><span class="emain"><span class="etitle">${c}</span></span>
+    <div class="catlist" data-scope="${scope}">
+    ${cats.map((c,i)=>`<div class="erow catrow" data-idx="${i}"><span class="dragHandle" aria-label="Drag to reorder">≡</span><span class="emain"><span class="etitle">${c}</span></span>
       <button class="ghost" onclick="catRename('${scope}',${i})" aria-label="Rename category">✎ Edit</button>
       <button class="ghost" onclick="catRemove('${scope}',${i})" aria-label="Remove category">✕</button></div>`).join('')}
+    </div>
     <div style="display:flex;gap:8px;margin-top:10px">
       <input id="newcat-${scope}" placeholder="New category name" style="flex:1">
       <button class="btn" onclick="catAdd('${scope}')">Add</button></div>
-    <p class="muted" style="font-size:12px;margin:8px 0 0">Renaming also updates past entries, budgets${scope==='construction'?' and vendor categories':scope==='material'?' and all purchases using that material':''}. Removing only removes it from the pick lists — past entries keep their label.</p></div>`;}).join('')}`;
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Drag ≡ to rearrange — this order is used in all dropdowns. Renaming also updates past entries, budgets${scope==='construction'?' and vendor categories':scope==='material'?' and all purchases using that material':''}. Removing only removes it from the pick lists — past entries keep their label.</p></div>`;}).join('')}`;
+  initCatDrag();
+}
+let CAT_DRAG_INIT=false;
+function initCatDrag(){
+  if(CAT_DRAG_INIT) return; CAT_DRAG_INIT=true;
+  const root=$('#view-categories'); if(!root) return;
+  root.addEventListener('pointerdown',ev=>{
+    const handle=ev.target.closest('.dragHandle'); if(!handle) return;
+    const row=handle.closest('.catrow'), list=row.closest('.catlist');
+    const scope=list.dataset.scope, rows=[...list.querySelectorAll('.catrow')];
+    const from=+row.dataset.idx, rowH=row.offsetHeight||48;
+    const startY=ev.clientY; let to=from;
+    row.classList.add('dragging');
+    handle.setPointerCapture(ev.pointerId);
+    ev.preventDefault();
+    const move=e=>{
+      const dy=e.clientY-startY;
+      row.style.transform=`translateY(${dy}px)`;
+      to=Math.max(0,Math.min(rows.length-1,from+Math.round(dy/rowH)));
+      rows.forEach((r,i)=>{
+        if(r===row) return;
+        let shift=0;
+        if(from<to&&i>from&&i<=to)shift=-rowH;
+        else if(from>to&&i<from&&i>=to)shift=rowH;
+        r.style.transform=shift?`translateY(${shift}px)`:'';
+      });
+    };
+    const up=async()=>{
+      handle.removeEventListener('pointermove',move);
+      handle.removeEventListener('pointerup',up);
+      handle.removeEventListener('pointercancel',up);
+      rows.forEach(r=>{r.style.transform='';});
+      row.classList.remove('dragging');
+      if(to!==from){
+        const arr=catList(scope);
+        const [moved]=arr.splice(from,1);
+        arr.splice(to,0,moved);
+        if(await catSave(scope)) load(); else renderCategories();
+      }
+    };
+    handle.addEventListener('pointermove',move);
+    handle.addEventListener('pointerup',up);
+    handle.addEventListener('pointercancel',up);
+  });
 }
 function catList(scope){return scope==='daily'?DAILY_CATS:scope==='income'?INCOME_CATS:scope==='material'?MATERIALS:scope==='unit'?UNITS:CONSTRUCTION_CATS;}
 async function catSave(scope){
