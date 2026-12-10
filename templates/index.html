@@ -168,7 +168,7 @@ let D=null, ENTRIES=[], PURCHASES=[], PAYMENTS=[], UDHAAR=[], RECURRING=[], BUDG
 let DAILY_CATS=['Food','Fuel','Transport','Shopping','Bills','Bills/EMI','Health','Small Hardware','Tools','Site Misc','Other'];
 let CONSTRUCTION_CATS=['Cement','Steel','Sand & Bricks','Hardware','Labour','Electrical','Plumbing','Tiles & Flooring','Paint','Woodwork','Contractor Fees','Other'];
 const STAGES=['Foundation','Structure','Brickwork','Plaster','Electrical','Plumbing','Flooring','Painting','Finishing','Other'];
-const UNITS=['bags','kg','ton','cft','sq ft','pcs','brass','litre','days','lot','other'];
+let UNITS=['bags','kg','ton','cft','sq ft','pcs','brass','litre','days','lot','other'];
 const MODES=['UPI','Cash','NEFT','Bank','Card','Cheque','Other'];
 let INCOME_CATS=['Salary','Business','Interest','Rent','Refund','Other'];
 const INV_TYPES=['Mutual Fund','Shares','Gold','PPF','NPS','FD','Other'];
@@ -210,7 +210,8 @@ async function load(){
     if(cats.daily&&cats.daily.length)DAILY_CATS=cats.daily;
     if(cats.construction&&cats.construction.length)CONSTRUCTION_CATS=cats.construction;
     if(cats.income&&cats.income.length)INCOME_CATS=cats.income;
-    if(cats.material&&cats.material.length)MATERIALS=cats.material;}catch(e){}
+    if(cats.material&&cats.material.length)MATERIALS=cats.material;
+    if(cats.unit&&cats.unit.length)UNITS=cats.unit;}catch(e){}
   $('#app').classList.remove('hidden');$('#nav').classList.remove('hidden');
   renderHome(); renderExpenses(); renderConstruction(); renderMore(); renderBank();
   renderInvestments(); renderAssets(); renderLoans(); renderUdhaar(); renderRecurring();
@@ -866,7 +867,7 @@ function openVendorEdit(id){
 }
 
 /* ================= CATEGORIES (add / edit / remove) ================= */
-const CAT_GROUPS=[['daily','Daily expense categories',()=>DAILY_CATS],['income','Income categories',()=>INCOME_CATS],['construction','Construction / vendor categories',()=>CONSTRUCTION_CATS],['material','Materials (overall usage)',()=>MATERIALS]];
+const CAT_GROUPS=[['daily','Daily expense categories',()=>DAILY_CATS],['income','Income categories',()=>INCOME_CATS],['construction','Construction / vendor categories',()=>CONSTRUCTION_CATS],['material','Materials (overall usage)',()=>MATERIALS],['unit','Units (quantity)',()=>UNITS]];
 /* ================= MATERIALS USED ================= */
 let MATERIALS=['Steel','Cement','Bricks','Sand','Aggregate','Concrete','Wood','Electrical','Plumbing','Paint','Flooring','Hardware','Services','Other'];
 function guessMaterial(item){
@@ -939,7 +940,7 @@ function renderCategories(){
       <button class="btn" onclick="catAdd('${scope}')">Add</button></div>
     <p class="muted" style="font-size:12px;margin:8px 0 0">Renaming also updates past entries, budgets${scope==='construction'?' and vendor categories':scope==='material'?' and all purchases using that material':''}. Removing only removes it from the pick lists — past entries keep their label.</p></div>`;}).join('')}`;
 }
-function catList(scope){return scope==='daily'?DAILY_CATS:scope==='income'?INCOME_CATS:scope==='material'?MATERIALS:CONSTRUCTION_CATS;}
+function catList(scope){return scope==='daily'?DAILY_CATS:scope==='income'?INCOME_CATS:scope==='material'?MATERIALS:scope==='unit'?UNITS:CONSTRUCTION_CATS;}
 async function catSave(scope){
   const r=await api('/api/categories',{method:'POST',body:JSON.stringify({scope,categories:catList(scope)})});
   if(r&&r.error){alert(r.error);return false;}
@@ -1239,7 +1240,7 @@ const F=()=>({
    <label><span class="lb">Item</span><input name="item" required placeholder="e.g. Sariya 8mm" oninput="const s=this.form.querySelector('select[name=material]');if(s)s.value=guessMaterial(this.value)"></label>
    <label><span class="lb">Material (for overall usage)</span><select name="material">${catOpts([...new Set(['Other',...MATERIALS])],MATERIALS.includes('Other')?'Other':MATERIALS[0])}</select></label>
    <label><span class="lb">Qty</span><input name="qty" type="number" step="0.01" required></label>
-   <label><span class="lb">Unit</span><select name="unit">${catOpts(UNITS,'bags')}</select></label>
+   <label><span class="lb">Unit</span><select name="unit">${catOpts([...new Set(['bags',...UNITS])],UNITS.includes('bags')?'bags':UNITS[0])}</select></label>
    <label><span class="lb">Rate ₹</span><input name="rate" type="number" step="0.01" required></label>
    <label><span class="lb">Bill No</span><input name="bill_no"></label>
    <label><span class="lb">Stage</span><select name="stage">${catOpts(STAGES,'Structure')}</select></label>
