@@ -124,6 +124,8 @@
   <section id="view-expenses" class="hidden"></section>
   <section id="view-construction" class="hidden"></section>
   <section id="view-vendor" class="hidden"></section>
+  <section id="view-vendors" class="hidden"></section>
+  <section id="view-categories" class="hidden"></section>
   <section id="view-more" class="hidden"></section>
   <section id="view-bank" class="hidden"></section>
   <section id="view-account" class="hidden"></section>
@@ -162,12 +164,12 @@ const fmt=n=>{n=+n||0;const s=n<0?'-':'';const a=Math.abs(n);
 const fmtC=n=>{n=+n||0;const s=n<0?'-':'';const a=Math.abs(n);const trim=v=>v.toFixed(2).replace(/\.?0+$/,'');
   if(a>=1e7)return s+'₹'+trim(a/1e7)+'Cr'; if(a>=1e5)return s+'₹'+trim(a/1e5)+'L'; return fmt(n);};
 let D=null, ENTRIES=[], PURCHASES=[], PAYMENTS=[], UDHAAR=[], RECURRING=[], BUDGETS=[], ASSETS=[], LOANS=[], SETTINGS={};
-const DAILY_CATS=['Food','Fuel','Transport','Shopping','Bills','Bills/EMI','Health','Small Hardware','Tools','Site Misc','Other'];
-const CONSTRUCTION_CATS=['Cement','Steel','Sand & Bricks','Hardware','Labour','Electrical','Plumbing','Tiles & Flooring','Paint','Woodwork','Contractor Fees','Other'];
+let DAILY_CATS=['Food','Fuel','Transport','Shopping','Bills','Bills/EMI','Health','Small Hardware','Tools','Site Misc','Other'];
+let CONSTRUCTION_CATS=['Cement','Steel','Sand & Bricks','Hardware','Labour','Electrical','Plumbing','Tiles & Flooring','Paint','Woodwork','Contractor Fees','Other'];
 const STAGES=['Foundation','Structure','Brickwork','Plaster','Electrical','Plumbing','Flooring','Painting','Finishing','Other'];
 const UNITS=['bags','kg','ton','cft','sq ft','pcs','brass','litre','days','lot','other'];
 const MODES=['UPI','Cash','NEFT','Bank','Card','Cheque','Other'];
-const INCOME_CATS=['Salary','Business','Interest','Rent','Refund','Other'];
+let INCOME_CATS=['Salary','Business','Interest','Rent','Refund','Other'];
 const INV_TYPES=['Mutual Fund','Shares','Gold','PPF','NPS','FD','Other'];
 
 /* ---------- dates ---------- */
@@ -203,17 +205,21 @@ async function load(){
   UDHAAR=await api('/api/udhaar'); RECURRING=await api('/api/recurring');
   BUDGETS=await api('/api/budgets'); ASSETS=await api('/api/assets');
   LOANS=await api('/api/loans'); SETTINGS=await api('/api/settings');
+  try{const cats=await api('/api/categories');
+    if(cats.daily&&cats.daily.length)DAILY_CATS=cats.daily;
+    if(cats.construction&&cats.construction.length)CONSTRUCTION_CATS=cats.construction;
+    if(cats.income&&cats.income.length)INCOME_CATS=cats.income;}catch(e){}
   $('#app').classList.remove('hidden');$('#nav').classList.remove('hidden');
   renderHome(); renderExpenses(); renderConstruction(); renderMore(); renderBank();
   renderInvestments(); renderAssets(); renderLoans(); renderUdhaar(); renderRecurring();
-  renderSearch(); renderReports(); renderVendor(); renderAccount();
+  renderSearch(); renderReports(); renderVendor(); renderAccount(); renderVendors(); renderCategories();
   show(CUR);
 }
 
 /* ---------- view switching ---------- */
-const VIEWS=['home','expenses','construction','vendor','more','bank','account','investments','assets','loans','udhaar','recurring','search','reports'];
-const NAVMAP={home:'home',expenses:'expenses',construction:'construction',vendor:'construction',more:'more',
-  bank:'more',account:'more',investments:'more',assets:'more',loans:'more',udhaar:'more',recurring:'more',search:'more',reports:'more'};
+const VIEWS=['home','expenses','construction','vendor','vendors','categories','more','bank','account','investments','assets','loans','udhaar','recurring','search','reports'];
+const NAVMAP={home:'home',expenses:'expenses',construction:'construction',vendor:'construction',vendors:'construction',more:'more',
+  bank:'more',account:'more',investments:'more',assets:'more',loans:'more',udhaar:'more',recurring:'more',search:'more',reports:'more',categories:'more'};
 let CUR='home';
 function show(v){CUR=v;VIEWS.forEach(x=>$('#view-'+x).classList.toggle('hidden',x!==v));
   document.querySelectorAll('nav button[data-nav]').forEach(b=>b.classList.toggle('on',b.dataset.nav===NAVMAP[v]));
@@ -544,7 +550,7 @@ function renderConstruction(){
     <div class="grid2" style="margin-top:12px">
       <button class="btn" onclick="openForm('purchase')">+ Purchase</button>
       <button class="btn-line" onclick="openForm('payment')">+ Payment</button></div></div>
-  <div class="card"><div class="ctitle"><span>Vendors</span><button class="act" onclick="openForm('vendor')">+ Add vendor</button></div>
+  <div class="card"><div class="ctitle"><span>Vendors</span><span><button class="act" onclick="show('vendors')">View all</button> <button class="act" onclick="openForm('vendor')">+ Add vendor</button></span></div>
     ${D.vendors.length===0?emptyHTML('No vendors yet. Add cement, steel, sand & bricks, hardware, mistri/labour, electrical and plumbing vendors.','Add vendor',"openForm('vendor')"):
     D.vendors.map(v=>`<button class="erow" onclick="showVendor(${v.id})"><span class="emain"><span class="etitle">${v.name}</span>
       <span class="esub">${v.type||''} · Purchased ${fmt(v.purchased)} · Paid ${fmt(v.paid)}</span></span>
@@ -587,7 +593,8 @@ function renderVendor(){
     <div class="grid2" style="margin-top:12px">
       <button class="btn" onclick="openForm('purchase',{vendor_id:${v.id}})">+ Purchase</button>
       <button class="btn-line" onclick="openForm('payment',{vendor_id:${v.id}})">+ Payment</button></div>
-    <button class="btn-alt" style="width:100%;margin-top:8px" onclick="downloadStatement(${v.id})">⬇ Download statement (print to PDF)</button></div>
+    <button class="btn-alt" style="width:100%;margin-top:8px" onclick="downloadStatement(${v.id})">⬇ Download statement (print to PDF)</button>
+    <button class="btn-line" style="width:100%;margin-top:8px" onclick="openVendorEdit(${v.id})">✎ Edit vendor</button></div>
   <div class="card"><div class="ctitle"><span>Statement</span></div>
     ${rows.length===0?'<p class="muted" style="font-size:14px;margin:0">No purchases or payments yet.</p>':
     [...rows].reverse().map(r=>{
@@ -731,6 +738,95 @@ function renderLoans(){
   </div>`;
 }
 
+/* ================= ALL VENDORS (view + edit) ================= */
+let VEND_Q='';
+function renderVendors(){
+  const el=$('#view-vendors'); if(!el) return;
+  const list=(D&&D.vendors||[]).slice().sort((a,b)=>a.name.localeCompare(b.name))
+    .filter(v=>!VEND_Q||v.name.toLowerCase().includes(VEND_Q.toLowerCase())||(v.type||'').toLowerCase().includes(VEND_Q.toLowerCase()));
+  const totDue=(D&&D.vendors||[]).reduce((s,v)=>s+(+v.due||0),0);
+  el.innerHTML=`
+  <button class="back" onclick="show('construction')">← Construction</button>
+  <div class="vhead"><h1>All Vendors</h1><button class="btn" onclick="openForm('vendor')">＋ Add</button></div>
+  <div class="card"><div class="grid2" style="text-align:center">
+    <div><div class="lab">Vendors</div><div style="font-size:20px;font-weight:800;margin-top:2px">${(D&&D.vendors||[]).length}</div></div>
+    <div><div class="lab">Total due</div><div style="font-size:20px;font-weight:800;margin-top:2px" class="${totDue>0?'red':'green'}">${fmt(totDue)}</div></div></div>
+    <label style="margin-top:10px"><input id="vendQ" placeholder="Search vendor or category…" value="${VEND_Q.replace(/"/g,'&quot;')}" oninput="VEND_Q=this.value;renderVendors();const q=$('#vendQ');q.focus();q.setSelectionRange(q.value.length,q.value.length)"></label></div>
+  <div class="card">
+    ${list.length===0?emptyHTML('No vendors match.','Add vendor',"openForm('vendor')"):
+    list.map(v=>`<div class="erow"><button class="emain" style="background:none;border:none;text-align:left;cursor:pointer;font:inherit;padding:0" onclick="showVendor(${v.id})"><span class="etitle">${v.name}</span>
+      <span class="esub">${v.type||''}${v.phone?' · '+v.phone:''} · Purchased ${fmt(v.purchased)} · Paid ${fmt(v.paid)}</span></button>
+      <span class="eamt ${v.due>0?'red':'green'}">${v.due>0?fmt(v.due):v.due<0?'Adv '+fmt(-v.due):'Clear'}<span class="cap">due</span></span>
+      <button class="ghost" onclick="openVendorEdit(${v.id})" aria-label="Edit vendor">✎</button>
+      <button class="ghost" onclick="delVendor(${v.id})" aria-label="Delete vendor">✕</button></div>`).join('')}
+  </div>
+  <p class="muted" style="font-size:13px">Tap a vendor to open its statement. ✎ edits name, category and phone.</p>`;
+}
+async function delVendor(id){
+  const v=vendorOf(id); if(!v) return;
+  if(!confirm(`Delete vendor "${v.name}"? Their purchases and payments stay in records but lose the vendor name.`)) return;
+  await api('/api/vendors/'+id,{method:'DELETE'}); load();
+}
+function openVendorEdit(id){
+  const v=vendorOf(id); if(!v) return;
+  $('#dlgTitle').textContent='Edit Vendor';
+  const typeOpts=[...new Set([v.type||'Other',...CONSTRUCTION_CATS])];
+  $('#dlgBody').innerHTML=`<form id="vendEditForm" method="dialog">
+    <label><span class="lb">Vendor Name</span><input name="name" required value="${(v.name||'').replace(/"/g,'&quot;')}"></label>
+    <label><span class="lb">Category</span><select name="type">${catOpts(typeOpts,v.type||'Other')}</select></label>
+    <label><span class="lb">Phone</span><input name="phone" value="${(v.phone||'').replace(/"/g,'&quot;')}"></label>
+    <button class="btn" type="submit" style="width:100%">Save changes</button></form>`;
+  $('#vendEditForm').onsubmit=async ev=>{ev.preventDefault();
+    const data=Object.fromEntries(new FormData($('#vendEditForm')).entries());
+    await api('/api/vendors/'+id,{method:'PUT',body:JSON.stringify(data)});
+    addDlg.close(); load();};
+  openDlg();
+}
+
+/* ================= CATEGORIES (add / edit / remove) ================= */
+const CAT_GROUPS=[['daily','Daily expense categories',()=>DAILY_CATS],['income','Income categories',()=>INCOME_CATS],['construction','Construction / vendor categories',()=>CONSTRUCTION_CATS]];
+function renderCategories(){
+  const el=$('#view-categories'); if(!el) return;
+  el.innerHTML=`
+  <button class="back" onclick="show('more')">← More</button>
+  <div class="vhead"><h1>Categories</h1></div>
+  ${CAT_GROUPS.map(([scope,title,get])=>{const cats=get();return `
+  <div class="card"><div class="ctitle"><span>${title}</span></div>
+    ${cats.map((c,i)=>`<div class="erow"><span class="emain"><span class="etitle">${c}</span></span>
+      <button class="ghost" onclick="catRename('${scope}',${i})" aria-label="Rename category">✎ Edit</button>
+      <button class="ghost" onclick="catRemove('${scope}',${i})" aria-label="Remove category">✕</button></div>`).join('')}
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <input id="newcat-${scope}" placeholder="New category name" style="flex:1">
+      <button class="btn" onclick="catAdd('${scope}')">Add</button></div>
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Renaming also updates past entries, budgets${scope==='construction'?' and vendor categories':''}. Removing only removes it from the pick lists — past entries keep their label.</p></div>`;}).join('')}`;
+}
+function catList(scope){return scope==='daily'?DAILY_CATS:scope==='income'?INCOME_CATS:CONSTRUCTION_CATS;}
+async function catSave(scope){
+  const r=await api('/api/categories',{method:'POST',body:JSON.stringify({scope,categories:catList(scope)})});
+  if(r&&r.error){alert(r.error);return false;}
+  return true;
+}
+async function catAdd(scope){
+  const inp=$('#newcat-'+scope); const name=(inp.value||'').trim(); if(!name) return;
+  if(catList(scope).some(c=>c.toLowerCase()===name.toLowerCase())){alert('That category already exists.');return;}
+  catList(scope).push(name);
+  if(await catSave(scope)){load();}
+}
+async function catRename(scope,idx){
+  const old=catList(scope)[idx]; if(!old) return;
+  const name=(prompt('Rename category',old)||'').trim(); if(!name||name===old) return;
+  const r=await api('/api/categories/rename',{method:'POST',body:JSON.stringify({scope,old,new:name})});
+  if(r&&r.error){alert(r.error);return;}
+  load();
+}
+async function catRemove(scope,idx){
+  const cats=catList(scope); const old=cats[idx]; if(!old) return;
+  if(cats.length<=1){alert('Keep at least one category.');return;}
+  if(!confirm(`Remove "${old}" from the pick list? Past entries keep this label.`)) return;
+  cats.splice(idx,1);
+  if(await catSave(scope)){load();}
+}
+
 /* ================= UDHAAR ================= */
 let SEL_PERSON='';
 const UDHAAR_LABEL={given:'Given to',returned:'Returned by',taken:'Borrowed from',repaid:'Repaid to'};
@@ -780,6 +876,8 @@ function renderMore(){
     <button class="mrow" onclick="show('assets')"><span class="micon">🏠</span><span class="emain"><span class="etitle">Assets</span><span class="esub">House, land, vehicle, jewellery</span></span><span class="chev">›</span></button>
     <button class="mrow" onclick="show('loans')"><span class="micon">💳</span><span class="emain"><span class="etitle">Loans</span><span class="esub">Outstanding and EMI</span></span><span class="chev">›</span></button>
     <button class="mrow" onclick="show('udhaar')"><span class="micon">🤝</span><span class="emain"><span class="etitle">Udhaar</span><span class="esub">Money given / taken per person</span></span><span class="chev">›</span></button>
+    <button class="mrow" onclick="show('vendors')"><span class="micon">🏗️</span><span class="emain"><span class="etitle">Vendors</span><span class="esub">All vendors — view, edit, statements</span></span><span class="chev">›</span></button>
+    <button class="mrow" onclick="show('categories')"><span class="micon">🏷️</span><span class="emain"><span class="etitle">Categories</span><span class="esub">Add or edit expense, income & construction categories</span></span><span class="chev">›</span></button>
     <button class="mrow" onclick="show('recurring')"><span class="micon">↻</span><span class="emain"><span class="etitle">Recurring</span><span class="esub">EMI, bills, salary reminders</span></span><span class="chev">›</span></button>
     <button class="mrow" onclick="show('search')"><span class="micon">🔍</span><span class="emain"><span class="etitle">Search</span><span class="esub">Find anything across modules</span></span><span class="chev">›</span></button>
     <button class="mrow" onclick="show('reports')"><span class="micon">⚙</span><span class="emain"><span class="etitle">Reports, Export &amp; Settings</span><span class="esub">FY view, Excel/CSV, backup</span></span><span class="chev">›</span></button>
