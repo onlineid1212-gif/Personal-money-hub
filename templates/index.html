@@ -594,7 +594,9 @@ function renderVendor(){
       <button class="btn" onclick="openForm('purchase',{vendor_id:${v.id}})">+ Purchase</button>
       <button class="btn-line" onclick="openForm('payment',{vendor_id:${v.id}})">+ Payment</button></div>
     <button class="btn-alt" style="width:100%;margin-top:8px" onclick="downloadStatement(${v.id})">⬇ Download statement (print to PDF)</button>
-    <button class="btn-line" style="width:100%;margin-top:8px" onclick="openVendorEdit(${v.id})">✎ Edit vendor</button></div>
+    <button class="btn-line" style="width:100%;margin-top:8px" onclick="openVendorEdit(${v.id})">✎ Edit vendor</button>
+    ${v.due<0?`<button class="btn" style="width:100%;margin-top:8px" onclick="settleAdvance(${v.id})">✓ Record service of ${fmt(-v.due)} against advance</button>
+    <p class="muted" style="font-size:12px;margin:6px 0 0">This vendor shows an advance because payments were added without a purchase. If the work is already done, tap above to clear it.</p>`:''}</div>
   <div class="card"><div class="ctitle"><span>Statement</span></div>
     ${rows.length===0?'<p class="muted" style="font-size:14px;margin:0">No purchases or payments yet.</p>':
     [...rows].reverse().map(r=>{
@@ -761,6 +763,15 @@ function renderVendors(){
       <button class="ghost" onclick="delVendor(${v.id})" aria-label="Delete vendor">✕</button></div>`).join('')}
   </div>
   <p class="muted" style="font-size:13px">Tap a vendor to open its statement. ✎ edits name, category and phone.</p>`;
+}
+async function settleAdvance(id){
+  const v=vendorOf(id); if(!v||v.due>=0) return;
+  const amt=-v.due;
+  if(!confirm(`Record a service entry of ${fmt(amt)} for ${v.name}? This clears the advance and counts the work as done.`)) return;
+  await api('/api/purchases',{method:'POST',body:JSON.stringify({vendor_id:id,
+    item:'Service (against advance)',qty:1,unit:'lot',rate:amt,date:today(),
+    stage:'Other',notes:'Settled against earlier payment'})});
+  load();
 }
 async function delVendor(id){
   const v=vendorOf(id); if(!v) return;
@@ -1096,7 +1107,9 @@ const F=()=>({
    ${newVendorHTML()}
    <label><span class="lb">Amount ₹</span><input name="amount" type="number" step="0.01" required></label>
    <label><span class="lb">Paid From</span><select name="account_id">${accOpts()}</select></label>
-   <label><span class="lb">Mode</span><select name="mode">${catOpts(MODES)}</select></label>`,
+   <label><span class="lb">Mode</span><select name="mode">${catOpts(MODES)}</select></label>
+   <label><span class="lb">For what (optional)</span><input name="notes" placeholder="e.g. Mistri weekly payment"></label>
+   <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px"><input type="checkbox" name="service" style="width:auto;margin:2px 0 0"> <span><b>Service already done — no purchase bill</b><br><span class="muted">For mistri/labour type vendors. Records a matching service entry so no false advance/due shows.</span></span></label>`,
  account:`<label><span class="lb">Account Name</span><input name="name" required placeholder="HDFC Savings / Cash"></label><label><span class="lb">Bank</span><input name="bank"></label>
    <label><span class="lb">Type</span><select name="type"><option>Savings</option><option>Current</option><option>Cash</option><option>FD</option><option>RD</option><option>Credit Card</option></select></label>
    <label><span class="lb">Last 4 digits</span><input name="last4" maxlength="4"></label>
@@ -1182,6 +1195,14 @@ async function saveAdd(t){
   const photo=await uploadPhoto(); if(photo) data.photo=photo;
   const dup = t==='payment' && PAYMENTS.some(p=>+p.vendor_id===+data.vendor_id && +p.amount===+data.amount && p.date===data.date);
   if(dup && !confirm('Same vendor + amount + date already exists. Save anyway?')) return;
+  if(t==='payment'){
+    const isService=!!data.service; delete data.service;
+    if(isService){
+      await api('/api/purchases',{method:'POST',body:JSON.stringify({vendor_id:+data.vendor_id,
+        item:data.notes||'Service',qty:1,unit:'lot',rate:+data.amount||0,date:data.date,
+        stage:'Other',notes:'Service payment (no purchase bill)'})});
+    }
+  }
   const routes={expense:['/api/entries',{kind:'expense'}],money_in:['/api/entries',{kind:'money_in'}],
     transfer:['/api/entries',{kind:'transfer'}],adjustment:['/api/entries',{kind:'adjustment'}],
     purchase:['/api/purchases',{}],payment:['/api/payments',{}],
