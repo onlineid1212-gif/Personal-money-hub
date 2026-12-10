@@ -240,6 +240,7 @@ function accDelta(acc,e){
   const card=acc.type==='Credit Card';
   if(e.account_id===acc.id){
     if(e.kind==='expense')return card?+e.amount:-e.amount;
+    if(e.kind==='settle')return card?+e.amount:-e.amount;
     if(e.kind==='money_in')return card?0:+e.amount;
     if(e.kind==='adjustment')return card?0:+e.amount;
     if(e.kind==='transfer')return card?0:-e.amount;
@@ -269,7 +270,11 @@ function totalsAt(cutoff){
   let receivable=0,payable=0;const per={};
   for(const u of UDHAAR){if(cutoff&&u.date>cutoff)continue;per[u.person]=(per[u.person]||0)+udhaarDelta(u);}
   Object.values(per).forEach(v=>{if(v>0)receivable+=v;else payable-=v;});
-  const liquid=spendable+inv+receivable-(purchased-paid)-D.loans_total-cardDue-payable;
+  let householdDue=0;
+  for(const e of ENTRIES){if(cutoff&&e.date>cutoff)continue;
+    if(e.kind==='expense'&&e.credit)householdDue+=+e.amount||0;
+    else if(e.kind==='settle')householdDue-=+e.amount||0;}
+  const liquid=spendable+inv+receivable-(purchased-paid)-householdDue-D.loans_total-cardDue-payable;
   return{spendable,fd,cardDue,inv,invInvested:D.inv_invested,receivable,payable,
     vendorDue:purchased-paid,purchased,paid,loans:D.loans_total,assets:D.assets_total,
     liquid,net:liquid+fd+D.assets_total};
@@ -305,10 +310,11 @@ function entryTitle(e){
   if(e.kind==='transfer'){const f=aName(e.account_id),t=aName(e.to_account_id);
     return t?`Transfer ${f} → ${t}`:`Transfer out · ${f}`;}
   if(e.kind==='adjustment')return 'Adjustment · '+aName(e.account_id);
+  if(e.kind==='settle')return 'Settled · '+(e.vendor||'vendor');
   return e.description||e.category||e.kind;
 }
 function entrySub(e,showDate=true){
-  const s=[];if(showDate)s.push(dateLabel(e.date));if(e.vendor)s.push(e.vendor);if(e.category)s.push(e.category);
+  const s=[];if(showDate)s.push(dateLabel(e.date));if(e.vendor)s.push(e.vendor);if(e.credit)s.push('On credit');if(e.category)s.push(e.category);
   if(e.account_id&&e.kind!=='transfer')s.push(aName(e.account_id));
   if(e.mode)s.push(e.mode);if(e.notes)s.push(e.notes);return s.join(' · ');
 }
@@ -344,16 +350,17 @@ function openTxnEdit(kind,id){
   const esc=s=>String(s==null?'':s).replace(/"/g,'&quot;');
   let fields='', title='';
   if(kind==='entry'){
-    title='Edit '+(o.kind==='money_in'?'Money In':o.kind==='transfer'?'Transfer':o.kind==='adjustment'?'Adjustment':'Expense');
+    title='Edit '+(o.kind==='money_in'?'Money In':o.kind==='transfer'?'Transfer':o.kind==='adjustment'?'Adjustment':o.kind==='settle'?'Settlement':o.credit?'Credit Expense':'Expense');
     const cats=o.kind==='money_in'?INCOME_CATS:DAILY_CATS;
     fields=`<label><span class="lb">Date</span><input name="date" type="date" value="${o.date||''}"></label>
     <label><span class="lb">Description</span><input name="description" value="${esc(o.description)}"></label>
-    ${o.kind==='expense'?`<label><span class="lb">Vendor / Paid to (optional)</span><input name="vendor" list="vendorNames" value="${esc(o.vendor)}"><datalist id="vendorNames">${vendorNameOpts()}</datalist></label>`:''}
+    ${(o.kind==='expense'||o.kind==='settle')?`<label><span class="lb">Vendor${o.credit||o.kind==='settle'?'':' / Paid to (optional)'}</span><input name="vendor" list="vendorNames" value="${esc(o.vendor)}"><datalist id="vendorNames">${vendorNameOpts()}</datalist></label>`:''}
     ${(o.kind==='expense'||o.kind==='money_in')?`<label><span class="lb">Category</span><select name="category">${catOpts([...new Set([o.category||'Other',...cats])],o.category||'Other')}</select></label>`:''}
     <label><span class="lb">Amount ₹</span><input name="amount" type="number" step="0.01" required value="${o.amount??''}"></label>
-    <label><span class="lb">${o.kind==='expense'?'Paid From':'Account'}</span><select name="account_id">${o.kind==='expense'?accOpts():allAccOpts()}</select></label>
+    ${o.credit?`<p class="muted" style="font-size:13px;margin:0 0 10px">On credit — nothing deducted yet. This amount sits in ${esc(o.vendor)||'the vendor'}'s due until you settle from the Expenses page.</p>`:
+    `<label><span class="lb">${o.kind==='expense'||o.kind==='settle'?'Paid From':'Account'}</span><select name="account_id">${o.kind==='expense'||o.kind==='settle'?accOpts():allAccOpts()}</select></label>
     ${o.kind==='transfer'?`<label><span class="lb">To</span><select name="to_account_id">${allAccOpts()}</select></label>`:''}
-    <label><span class="lb">Mode</span><select name="mode">${catOpts(MODES,o.mode||'UPI')}</select></label>
+    <label><span class="lb">Mode</span><select name="mode">${catOpts(MODES,o.mode||'UPI')}</select></label>`}
     <label><span class="lb">Notes</span><input name="notes" value="${esc(o.notes)}"></label>`;
   }else if(kind==='purchase'){
     title='Edit Purchase';
@@ -577,6 +584,13 @@ function renderExpenses(){
     </div>
     ${cats.length?`<div style="margin-top:14px">${cats.map(c=>`<div onclick="EXP_C=EXP_C==='${c.category}'?'':'${c.category}';renderExpenses()" style="cursor:pointer">${barRow(c.category,c.total,cats[0].total)}</div>`).join('')}</div>`:''}
   </div>
+  ${(()=>{const hv=(D.household_vendors||[]).filter(h=>h.due!==0);
+    return hv.length?`<div class="card"><div class="ctitle"><span>Vendor dues (on credit)</span><span>${fmt(hv.reduce((s,h)=>s+h.due,0))}</span></div>
+    ${hv.map(h=>`<div class="erow"><span class="emain"><span class="etitle">${h.vendor}</span>
+      <span class="esub">${h.due>0?`Due since ${h.oldest?dateLabel(h.oldest):'—'} · taken ${fmt(h.credit_total)} · settled ${fmt(h.settled)}`:`Advance ${fmt(-h.due)} · taken ${fmt(h.credit_total)} · settled ${fmt(h.settled)}`}</span></span>
+      <span class="eamt ${h.due>0?'red':'green'}">${h.due>0?fmt(h.due):'Adv '+fmt(-h.due)}</span>
+      ${h.due>0?`<button class="act" onclick="openSettle('${h.vendor.replace(/'/g,"\\'")}',${h.due})">Settle</button>`:''}</div>`).join('')}
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Credit purchases add to the due without touching bank/cash. Settling deducts the account you pay from.</p></div>`:'';})()}
   ${(()=>{const vm={};ENTRIES.filter(e=>e.kind==='expense'&&e.vendor&&e.date>=range.start&&e.date<range.end)
       .forEach(e=>{const k=e.vendor.trim();vm[k]=(vm[k]||0)+(+e.amount||0);});
     const vs=Object.entries(vm).sort((a,b)=>b[1]-a[1]);
@@ -594,6 +608,24 @@ function renderExpenses(){
   <div class="card"><div id="expList">${expListHTML()}</div></div>`;
 }
 async function delEntry(id){if(confirm('Delete this entry? Account balance will restore.')){await api('/api/entries/'+id,{method:'DELETE'});load();}}
+function openSettle(vendor,due){
+  const esc=String(vendor).replace(/"/g,'&quot;');
+  $('#dlgTitle').textContent='Settle · '+vendor;
+  $('#dlgBody').innerHTML=`<form id="settleForm" method="dialog">
+    <p class="muted" style="font-size:14px;margin:0 0 10px">Total due <b style="color:var(--text)">${fmt(due)}</b>. Pay full or part — the rest stays as due.</p>
+    <label><span class="lb">Date</span><input name="date" type="date" value="${today()}"></label>
+    <label><span class="lb">Amount ₹</span><input name="amount" type="number" step="0.01" required value="${due}"></label>
+    <label><span class="lb">Paid From</span><select name="account_id">${accOpts()}</select></label>
+    <label><span class="lb">Mode</span><select name="mode">${catOpts(MODES)}</select></label>
+    <button class="btn" type="submit" style="width:100%">Settle</button></form>`;
+  $('#settleForm').onsubmit=async ev=>{ev.preventDefault();
+    const data=Object.fromEntries(new FormData(ev.target).entries());
+    await api('/api/entries',{method:'POST',body:JSON.stringify({kind:'settle',vendor,
+      description:'Settlement · '+vendor,date:data.date,amount:+data.amount||0,
+      account_id:+data.account_id||null,mode:data.mode})});
+    addDlg.close(); load();};
+  openDlg();
+}
 
 /* ================= CONSTRUCTION ================= */
 function purchaseCat(p){const v=vendorOf(p.vendor_id);return (v&&v.type)||'Other';}
@@ -1265,8 +1297,11 @@ const F=()=>({
    <label><span class="lb">Vendor / Paid to (optional)</span><input name="vendor" list="vendorNames" placeholder="Shop or person name"><datalist id="vendorNames">${vendorNameOpts()}</datalist></label>
    <label><span class="lb">Category</span><select name="category">${catOpts(DAILY_CATS)}</select></label>
    <label><span class="lb">Amount ₹</span><input name="amount" type="number" step="0.01" required></label>
+   <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px"><input type="checkbox" name="credit" style="width:auto;margin:2px 0 0" onchange="document.getElementById('paidFromWrap').classList.toggle('hidden',this.checked)"> <span><b>On credit — pay later</b><br><span class="muted">For fixed vendors you settle later. Nothing is deducted now; amount adds to that vendor's due. Vendor name required.</span></span></label>
+   <div id="paidFromWrap">
    <label><span class="lb">Paid From</span><select name="account_id">${accOpts()}</select></label>
    <label><span class="lb">Mode</span><select name="mode">${catOpts(MODES)}</select></label>
+   </div>
    <label><span class="lb">Notes</span><input name="notes"></label>
    <label><span class="lb">Bill photo</span><input type="file" id="photoFile" accept="image/*"></label>`,
  money_in:`<label><span class="lb">Date</span><input name="date" type="date" value="${today()}"></label><label><span class="lb">Description</span><input name="description" required></label>
@@ -1376,6 +1411,12 @@ async function saveAdd(t){
     addDlg.close(); load(); return;
   }
   if(t==='adjustment'){if(data.negative)data.amount=-Math.abs(+data.amount||0);delete data.negative;}
+  if(t==='expense'){
+    if(data.credit){
+      if(!(data.vendor||'').trim()){alert('Enter the vendor name for a credit expense — the due is tracked per vendor.');return;}
+      data.credit=1; data.account_id=null; data.mode=null;
+    }else data.credit=0;
+  }
   if(t==='recurring'){data.active=1;data.account_id=data.account_id?+data.account_id:null;if(!data.day)data.day=1;}
   const photo=await uploadPhoto(); if(photo) data.photo=photo;
   const dup = t==='payment' && PAYMENTS.some(p=>+p.vendor_id===+data.vendor_id && +p.amount===+data.amount && p.date===data.date);
