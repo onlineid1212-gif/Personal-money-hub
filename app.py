@@ -1,1 +1,527 @@
-IiIiUGVyc29uYWwgTW9uZXkgSHViIOKAlCBzaW5nbGUtdXNlciBwZXJzb25hbCBmaW5hbmNlIGFwcC4KCkZsYXNrICsgU1FMaXRlLiBBbGwgbW9uZXkgbG9naWMgbGl2ZXMgaGVyZSBzbyBiYWxhbmNlcy9kdWVzIGhhdmUgT05FIHNvdXJjZQpvZiB0cnV0aDoKICAqIEJhbmsgYmFsYW5jZSA9IG9wZW5pbmcgKyBtb25leV9pbiArIGFkanVzdG1lbnRzIC0gZXhwZW5zZXMKICAgICAgICAgICAgICAgICAgIC0gY29uc3RydWN0aW9uIHBheW1lbnRzIC0gdHJhbnNmZXJzIG91dCArIHRyYW5zZmVycyBpbgogICogQ3JlZGl0LWNhcmQgImJhbGFuY2UiID0gYW1vdW50IERVRSA9IG9wZW5pbmcgKyBleHBlbnNlcyAtIHRyYW5zZmVycyBpbgogICAgKHBheWluZyB0aGUgY2FyZCBiaWxsIGlzIGEgdHJhbnNmZXIgYmFuayAtPiBjYXJkKS4KICAqIFZlbmRvciBkdWUgPSBzdW0ocHVyY2hhc2VzKSAtIHN1bShwYXltZW50cykKQmVjYXVzZSBiYWxhbmNlcyBhcmUgY29tcHV0ZWQgZnJvbSBlbnRyaWVzLCBlZGl0aW5nL2RlbGV0aW5nIGFuIGVudHJ5CmF1dG9tYXRpY2FsbHkgcmVzdG9yZXMgdGhlIGJhbGFuY2UuIE5vdGhpbmcgc3RvcmVzIGEgbXV0YWJsZSBiYWxhbmNlLgoiIiIKaW1wb3J0IGNzdgppbXBvcnQgaW8KaW1wb3J0IGpzb24KaW1wb3J0IG9zCmltcG9ydCBzcWxpdGUzCmltcG9ydCB1dWlkCmZyb20gZnVuY3Rvb2xzIGltcG9ydCB3cmFwcwoKZnJvbSBmbGFzayBpbXBvcnQgKEZsYXNrLCBnLCBqc29uaWZ5LCByZWRpcmVjdCwgcmVuZGVyX3RlbXBsYXRlLCByZXF1ZXN0LAogICAgICAgICAgICAgICAgICAgc2VuZF9mcm9tX2RpcmVjdG9yeSwgc2Vzc2lvbikKCkJBU0UgPSBvcy5wYXRoLmRpcm5hbWUob3MucGF0aC5hYnNwYXRoKF9fZmlsZV9fKSkKREFUQV9ESVIgPSBvcy5lbnZpcm9uLmdldCgiREFUQV9ESVIiLCBvcy5wYXRoLmpvaW4oQkFTRSwgImRhdGEiKSkKREJfUEFUSCA9IG9zLnBhdGguam9pbihEQVRBX0RJUiwgIm1vbmV5LmRiIikKVVBMT0FEX0RJUiA9IG9zLnBhdGguam9pbihEQVRBX0RJUiwgInVwbG9hZHMiKQoKYXBwID0gRmxhc2soX19uYW1lX18pCmFwcC5zZWNyZXRfa2V5ID0gb3MuZW52aXJvbi5nZXQoIlNFQ1JFVF9LRVkiLCAiY2hhbmdlLW1lLWluLWVudiIpCkFQUF9QSU4gPSBvcy5lbnZpcm9uLmdldCgiQVBQX1BJTiIsICIxMjM0IikKClNDSEVNQSA9ICIiIgpDUkVBVEUgVEFCTEUgSUYgTk9UIEVYSVNUUyBhY2NvdW50cygKICBpZCBJTlRFR0VSIFBSSU1BUlkgS0VZLCBuYW1lIFRFWFQsIGJhbmsgVEVYVCwgdHlwZSBURVhULCBsYXN0NCBURVhULAogIG9wZW5pbmdfYmFsYW5jZSBSRUFMIERFRkFVTFQgMCwgaW50ZXJlc3RfcmF0ZSBSRUFMLCBtYXR1cml0eV9kYXRlIFRFWFQsCiAgbWF0dXJpdHlfdmFsdWUgUkVBTCwgY3JlYXRlZCBURVhUIERFRkFVTFQgKGRhdGUoJ25vdycpKSk7CkNSRUFURSBUQUJMRSBJRiBOT1QgRVhJU1RTIGVudHJpZXMoCiAgaWQgSU5URUdFUiBQUklNQVJZIEtFWSwga2luZCBURVhULCBkYXRlIFRFWFQsIGRlc2NyaXB0aW9uIFRFWFQsCiAgY2F0ZWdvcnkgVEVYVCwgYW1vdW50IFJFQUwsIGFjY291bnRfaWQgSU5URUdFUiwgdG9fYWNjb3VudF9pZCBJTlRFR0VSLAogIG1vZGUgVEVYVCwgbm90ZXMgVEVYVCwgcGhvdG8gVEVYVCwgY3JlYXRlZCBURVhUIERFRkFVTFQgKGRhdGV0aW1lKCdub3cnKSkpOwpDUkVBVEUgVEFCTEUgSUYgTk9UIEVYSVNUUyB2ZW5kb3JzKAogIGlkIElOVEVHRVIgUFJJTUFSWSBLRVksIG5hbWUgVEVYVCwgdHlwZSBURVhULCBwaG9uZSBURVhUKTsKQ1JFQVRFIFRBQkxFIElGIE5PVCBFWElTVFMgcHVyY2hhc2VzKAogIGlkIElOVEVHRVIgUFJJTUFSWSBLRVksIHZlbmRvcl9pZCBJTlRFR0VSLCBkYXRlIFRFWFQsIGl0ZW0gVEVYVCwKICBxdHkgUkVBTCwgdW5pdCBURVhULCByYXRlIFJFQUwsIGFtb3VudCBSRUFMLCBiaWxsX25vIFRFWFQsIHN0YWdlIFRFWFQsCiAgbm90ZXMgVEVYVCwgcGhvdG8gVEVYVCk7CkNSRUFURSBUQUJMRSBJRiBOT1QgRVhJU1RTIHBheW1lbnRzKAogIGlkIElOVEVHRVIgUFJJTUFSWSBLRVksIHZlbmRvcl9pZCBJTlRFR0VSLCBkYXRlIFRFWFQsIGFtb3VudCBSRUFMLAogIGFjY291bnRfaWQgSU5URUdFUiwgbW9kZSBURVhULCBub3RlcyBURVhUKTsKQ1JFQVRFIFRBQkxFIElGIE5PVCBFWElTVFMgaW52ZXN0bWVudHMoCiAgaWQgSU5URUdFUiBQUklNQVJZIEtFWSwgdHlwZSBURVhULCBuYW1lIFRFWFQsIGludmVzdGVkIFJFQUwsCiAgY3VycmVudF92YWx1ZSBSRUFMLCB1cGRhdGVkX2F0IFRFWFQgREVGQVVMVCAoZGF0ZSgnbm93JykpKTsKQ1JFQVRFIFRBQkxFIElGIE5PVCBFWElTVFMgaW52ZXN0bWVudF9zbmFwc2hvdHMoCiAgaWQgSU5URUdFUiBQUklNQVJZIEtFWSwgbW9udGggVEVYVCwgdG90YWxfdmFsdWUgUkVBTCk7CkNSRUFURSBUQUJMRSBJRiBOT1QgRVhJU1RTIGFzc2V0cygKICBpZCBJTlRFR0VSIFBSSU1BUlkgS0VZLCB0eXBlIFRFWFQsIG5hbWUgVEVYVCwgcHVyY2hhc2VfZGF0ZSBURVhULAogIHB1cmNoYXNlX2Nvc3QgUkVBTCwgY3VycmVudF92YWx1ZSBSRUFMLCBub3RlcyBURVhUKTsKQ1JFQVRFIFRBQkxFIElGIE5PVCBFWElTVFMgbG9hbnMoCiAgaWQgSU5URUdFUiBQUklNQVJZIEtFWSwgbmFtZSBURVhULCBvdXRzdGFuZGluZyBSRUFMLCBlbWkgUkVBTCwKICBlbWlfZGF5IElOVEVHRVIsIGVuZF9kYXRlIFRFWFQpOwpDUkVBVEUgVEFCTEUgSUYgTk9UIEVYSVNUUyB1ZGhhYXIoCiAgaWQgSU5URUdFUiBQUklNQVJZIEtFWSwgcGVyc29uIFRFWFQsIGRhdGUgVEVYVCwgZGlyZWN0aW9uIFRFWFQsCiAgYW1vdW50IFJFQUwsIG5vdGVzIFRFWFQpOwpDUkVBVEUgVEFCTEUgSUYgTk9UIEVYSVNUUyByZWN1cnJpbmcoCiAgaWQgSU5URUdFUiBQUklNQVJZIEtFWSwgZGVzY3JpcHRpb24gVEVYVCwgYW1vdW50IFJFQUwsIGRheSBJTlRFR0VSLAogIGFjY291bnRfaWQgSU5URUdFUiwga2luZCBURVhULCBjYXRlZ29yeSBURVhULCBhY3RpdmUgSU5URUdFUiBERUZBVUxUIDEpOwpDUkVBVEUgVEFCTEUgSUYgTk9UIEVYSVNUUyBidWRnZXRzKAogIGlkIElOVEVHRVIgUFJJTUFSWSBLRVksIHNjb3BlIFRFWFQsIGNhdGVnb3J5IFRFWFQsIGFtb3VudCBSRUFMLAogIFVOSVFVRShzY29wZSwgY2F0ZWdvcnkpKTsKQ1JFQVRFIFRBQkxFIElGIE5PVCBFWElTVFMgc2V0dGluZ3Moa2V5IFRFWFQgUFJJTUFSWSBLRVksIHZhbHVlIFRFWFQpOwoiIiIKCgpkZWYgZGIoKToKICAgIGlmICJkYiIgbm90IGluIGc6CiAgICAgICAgb3MubWFrZWRpcnMoVVBMT0FEX0RJUiwgZXhpc3Rfb2s9VHJ1ZSkKICAgICAgICBnLmRiID0gc3FsaXRlMy5jb25uZWN0KERCX1BBVEgpCiAgICAgICAgZy5kYi5yb3dfZmFjdG9yeSA9IHNxbGl0ZTMuUm93CiAgICAgICAgZy5kYi5leGVjdXRlc2NyaXB0KFNDSEVNQSkKICAgIHJldHVybiBnLmRiCgoKQGFwcC50ZWFyZG93bl9hcHBjb250ZXh0CmRlZiBjbG9zZV9kYihfZXhjKToKICAgIGNvbm4gPSBnLnBvcCgiZGIiLCBOb25lKQogICAgaWYgY29ubjoKICAgICAgICBjb25uLmNsb3NlKCkKCgpkZWYgcm93cyhzcWwsIGFyZ3M9KCkpOgogICAgcmV0dXJuIFtkaWN0KHIpIGZvciByIGluIGRiKCkuZXhlY3V0ZShzcWwsIGFyZ3MpLmZldGNoYWxsKCldCgoKZGVmIG9uZShzcWwsIGFyZ3M9KCkpOgogICAgciA9IGRiKCkuZXhlY3V0ZShzcWwsIGFyZ3MpLmZldGNob25lKCkKICAgIHJldHVybiBkaWN0KHIpIGlmIHIgZWxzZSBOb25lCgoKIyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tIG1vbmV5IGxvZ2ljClNQRU5EQUJMRSA9ICgiU2F2aW5ncyIsICJDdXJyZW50IiwgIkNhc2giKQoKCmRlZiBhY2NvdW50X2JhbGFuY2UoYWNjKToKICAgICIiIkxlZGdlciBiYWxhbmNlIGZvciBvbmUgYWNjb3VudCAoc2VlIG1vZHVsZSBkb2NzdHJpbmcpLiIiIgogICAgYWlkID0gYWNjWyJpZCJdCiAgICBxID0gbGFtYmRhIHNxbCwgYT0oKTogZGIoKS5leGVjdXRlKHNxbCwgYSkuZmV0Y2hvbmUoKVswXSBvciAwICAjIG5vcWE6IEU3MzEKICAgIG1vbmV5X2luID0gcSgiU0VMRUNUIFNVTShhbW91bnQpIEZST00gZW50cmllcyBXSEVSRSBraW5kPSdtb25leV9pbicgQU5EIGFjY291bnRfaWQ9PyIsIChhaWQsKSkKICAgIGFkaiA9IHEoIlNFTEVDVCBTVU0oYW1vdW50KSBGUk9NIGVudHJpZXMgV0hFUkUga2luZD0nYWRqdXN0bWVudCcgQU5EIGFjY291bnRfaWQ9PyIsIChhaWQsKSkKICAgIHNwZW50ID0gcSgiU0VMRUNUIFNVTShhbW91bnQpIEZST00gZW50cmllcyBXSEVSRSBraW5kPSdleHBlbnNlJyBBTkQgYWNjb3VudF9pZD0/IiwgKGFpZCwpKQogICAgcGFpZCA9IHEoIlNFTEVDVCBTVU0oYW1vdW50KSBGUk9NIHBheW1lbnRzIFdIRVJFIGFjY291bnRfaWQ9PyIsIChhaWQsKSkKICAgIHRfb3V0ID0gcSgiU0VMRUNUIFNVTShhbW91bnQpIEZST00gZW50cmllcyBXSEVSRSBraW5kPSd0cmFuc2ZlcicgQU5EIGFjY291bnRfaWQ9PyIsIChhaWQsKSkKICAgIHRfaW4gPSBxKCJTRUxFQ1QgU1VNKGFtb3VudCkgRlJPTSBlbnRyaWVzIFdIRVJFIGtpbmQ9J3RyYW5zZmVyJyBBTkQgdG9fYWNjb3VudF9pZD0/IiwgKGFpZCwpKQogICAgb3BlbmluZyA9IGFjY1sib3BlbmluZ19iYWxhbmNlIl0gb3IgMAogICAgaWYgYWNjWyJ0eXBlIl0gPT0gIkNyZWRpdCBDYXJkIjogICMgYmFsYW5jZSA9IGR1ZQogICAgICAgIHJldHVybiBvcGVuaW5nICsgc3BlbnQgLSB0X2luCiAgICByZXR1cm4gb3BlbmluZyArIG1vbmV5X2luICsgYWRqIC0gc3BlbnQgLSBwYWlkIC0gdF9vdXQgKyB0X2luCgoKZGVmIHZlbmRvcl90b3RhbHModmlkKToKICAgIHEgPSBsYW1iZGEgc3FsOiBkYigpLmV4ZWN1dGUoc3FsLCAodmlkLCkpLmZldGNob25lKClbMF0gb3IgMCAgIyBub3FhOiBFNzMxCiAgICBwdXJjaGFzZWQgPSBxKCJTRUxFQ1QgU1VNKGFtb3VudCkgRlJPTSBwdXJjaGFzZXMgV0hFUkUgdmVuZG9yX2lkPT8iKQogICAgcGFpZCA9IHEoIlNFTEVDVCBTVU0oYW1vdW50KSBGUk9NIHBheW1lbnRzIFdIRVJFIHZlbmRvcl9pZD0/IikKICAgIHJldHVybiB7InB1cmNoYXNlZCI6IHB1cmNoYXNlZCwgInBhaWQiOiBwYWlkLCAiZHVlIjogcHVyY2hhc2VkIC0gcGFpZH0KCgpkZWYgdWRoYWFyX2JhbGFuY2UocGVyc29uKToKICAgIHRvdCA9IHsiZ2l2ZW4iOiAwLCAicmV0dXJuZWQiOiAwLCAidGFrZW4iOiAwLCAicmVwYWlkIjogMH0KICAgIGZvciByIGluIHJvd3MoIlNFTEVDVCBkaXJlY3Rpb24sIFNVTShhbW91bnQpIHMgRlJPTSB1ZGhhYXIgV0hFUkUgcGVyc29uPT8gR1JPVVAgQlkgZGlyZWN0aW9uIiwgKHBlcnNvbiwpKToKICAgICAgICB0b3RbclsiZGlyZWN0aW9uIl1dID0gclsicyJdIG9yIDAKICAgIHJldHVybiAodG90WyJnaXZlbiJdIC0gdG90WyJyZXR1cm5lZCJdKSAtICh0b3RbInRha2VuIl0gLSB0b3RbInJlcGFpZCJdKQoKCiMgLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLSBhdXRoCmRlZiBsb2dpbl9yZXF1aXJlZChmbik6CiAgICBAd3JhcHMoZm4pCiAgICBkZWYgd3JhcCgqYSwgKiprdyk6CiAgICAgICAgaWYgbm90IHNlc3Npb24uZ2V0KCJvayIpOgogICAgICAgICAgICByZXR1cm4ganNvbmlmeSh7ImVycm9yIjogImxvZ2luIHJlcXVpcmVkIn0pLCA0MDEKICAgICAgICByZXR1cm4gZm4oKmEsICoqa3cpCiAgICByZXR1cm4gd3JhcAoKCkBhcHAuZ2V0KCIvaGVhbHRoIikKZGVmIGhlYWx0aCgpOgogICAgcmV0dXJuIGpzb25pZnkoeyJvayI6IFRydWV9KQoKCkBhcHAucG9zdCgiL2FwaS9sb2dpbiIpCmRlZiBsb2dpbigpOgogICAgaWYgKHJlcXVlc3QuanNvbiBvciB7fSkuZ2V0KCJwaW4iKSA9PSBBUFBfUElOOgogICAgICAgIHNlc3Npb25bIm9rIl0gPSBUcnVlCiAgICAgICAgcmV0dXJuIGpzb25pZnkoeyJvayI6IFRydWV9KQogICAgcmV0dXJuIGpzb25pZnkoeyJlcnJvciI6ICJ3cm9uZyBQSU4ifSksIDQwMwoKCkBhcHAucG9zdCgiL2FwaS9sb2dvdXQiKQpkZWYgbG9nb3V0KCk6CiAgICBzZXNzaW9uLmNsZWFyKCkKICAgIHJldHVybiBqc29uaWZ5KHsib2siOiBUcnVlfSkKCgojIC0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0gZ2VuZXJpYyBDUlVEClRBQkxFUyA9IHsKICAgICJhY2NvdW50cyI6IFsibmFtZSIsICJiYW5rIiwgInR5cGUiLCAibGFzdDQiLCAib3BlbmluZ19iYWxhbmNlIiwKICAgICAgICAgICAgICAgICAiaW50ZXJlc3RfcmF0ZSIsICJtYXR1cml0eV9kYXRlIiwgIm1hdHVyaXR5X3ZhbHVlIl0sCiAgICAidmVuZG9ycyI6IFsibmFtZSIsICJ0eXBlIiwgInBob25lIl0sCiAgICAiaW52ZXN0bWVudHMiOiBbInR5cGUiLCAibmFtZSIsICJpbnZlc3RlZCIsICJjdXJyZW50X3ZhbHVlIl0sCiAgICAiYXNzZXRzIjogWyJ0eXBlIiwgIm5hbWUiLCAicHVyY2hhc2VfZGF0ZSIsICJwdXJjaGFzZV9jb3N0IiwKICAgICAgICAgICAgICAgImN1cnJlbnRfdmFsdWUiLCAibm90ZXMiXSwKICAgICJsb2FucyI6IFsibmFtZSIsICJvdXRzdGFuZGluZyIsICJlbWkiLCAiZW1pX2RheSIsICJlbmRfZGF0ZSJdLAogICAgInJlY3VycmluZyI6IFsiZGVzY3JpcHRpb24iLCAiYW1vdW50IiwgImRheSIsICJhY2NvdW50X2lkIiwgImtpbmQiLAogICAgICAgICAgICAgICAgICAiY2F0ZWdvcnkiLCAiYWN0aXZlIl0sCn0KCgpkZWYgY3J1ZCh0YWJsZSk6CiAgICBjb2xzID0gVEFCTEVTW3RhYmxlXQoKICAgIGRlZiBsaXN0XygpOgogICAgICAgIHJldHVybiBqc29uaWZ5KHJvd3MoZiJTRUxFQ1QgKiBGUk9NIHt0YWJsZX0gT1JERVIgQlkgaWQiKSkKCiAgICBkZWYgY3JlYXRlKCk6CiAgICAgICAgZCA9IHJlcXVlc3QuanNvbiBvciB7fQogICAgICAgIHZhbHMgPSBbZC5nZXQoYykgZm9yIGMgaW4gY29sc10KICAgICAgICBjdXIgPSBkYigpLmV4ZWN1dGUoCiAgICAgICAgICAgIGYiSU5TRVJUIElOVE8ge3RhYmxlfSh7JywnLmpvaW4oY29scyl9KSBWQUxVRVMoeycsJy5qb2luKCc/JyAqIGxlbihjb2xzKSl9KSIsIHZhbHMpCiAgICAgICAgZGIoKS5jb21taXQoKQogICAgICAgIGlmIHRhYmxlID09ICJpbnZlc3RtZW50cyI6CiAgICAgICAgICAgIHNuYXBzaG90KCkKICAgICAgICByZXR1cm4ganNvbmlmeShvbmUoZiJTRUxFQ1QgKiBGUk9NIHt0YWJsZX0gV0hFUkUgaWQ9PyIsIChjdXIubGFzdHJvd2lkLCkpKSwgMjAxCgogICAgZGVmIHVwZGF0ZShyaWQpOgogICAgICAgIGQgPSByZXF1ZXN0Lmpzb24gb3Ige30KICAgICAgICBzZXRzID0gIiwgIi5qb2luKGYie2N9PT8iIGZvciBjIGluIGNvbHMgaWYgYyBpbiBkKQogICAgICAgIGlmIHNldHM6CiAgICAgICAgICAgIGRiKCkuZXhlY3V0ZShmIlVQREFURSB7dGFibGV9IFNFVCB7c2V0c30gV0hFUkUgaWQ9PyIsCiAgICAgICAgICAgICAgICAgICAgICAgICBbZFtjXSBmb3IgYyBpbiBjb2xzIGlmIGMgaW4gZF0gKyBbcmlkXSkKICAgICAgICAgICAgZGIoKS5jb21taXQoKQogICAgICAgIGlmIHRhYmxlID09ICJpbnZlc3RtZW50cyI6CiAgICAgICAgICAgIHNuYXBzaG90KCkKICAgICAgICByZXR1cm4ganNvbmlmeShvbmUoZiJTRUxFQ1QgKiBGUk9NIHt0YWJsZX0gV0hFUkUgaWQ9PyIsIChyaWQsKSkpCgogICAgZGVmIGRlbGV0ZShyaWQpOgogICAgICAgIGRiKCkuZXhlY3V0ZShmIkRFTEVURSBGUk9NIHt0YWJsZX0gV0hFUkUgaWQ9PyIsIChyaWQsKSkKICAgICAgICBkYigpLmNvbW1pdCgpCiAgICAgICAgcmV0dXJuIGpzb25pZnkoeyJvayI6IFRydWV9KQoKICAgIHJldHVybiBsaXN0XywgY3JlYXRlLCB1cGRhdGUsIGRlbGV0ZQoKCmZvciBfdCBpbiBUQUJMRVM6CiAgICBfbCwgX2MsIF91LCBfZCA9IGNydWQoX3QpCiAgICBhcHAuYWRkX3VybF9ydWxlKGYiL2FwaS97X3R9IiwgZW5kcG9pbnQ9ZiJ7X3R9X2xpc3QiLCB2aWV3X2Z1bmM9bG9naW5fcmVxdWlyZWQoX2wpLCBtZXRob2RzPVsiR0VUIl0pCiAgICBhcHAuYWRkX3VybF9ydWxlKGYiL2FwaS97X3R9IiwgZW5kcG9pbnQ9ZiJ7X3R9X2NyZWF0ZSIsIHZpZXdfZnVuYz1sb2dpbl9yZXF1aXJlZChfYyksIG1ldGhvZHM9WyJQT1NUIl0pCiAgICBhcHAuYWRkX3VybF9ydWxlKGYiL2FwaS97X3R9LzxpbnQ6cmlkPiIsIGVuZHBvaW50PWYie190fV91cGQiLCB2aWV3X2Z1bmM9bG9naW5fcmVxdWlyZWQoX3UpLCBtZXRob2RzPVsiUFVUIl0pCiAgICBhcHAuYWRkX3VybF9ydWxlKGYiL2FwaS97X3R9LzxpbnQ6cmlkPiIsIGVuZHBvaW50PWYie190fV9kZWwiLCB2aWV3X2Z1bmM9bG9naW5fcmVxdWlyZWQoX2QpLCBtZXRob2RzPVsiREVMRVRFIl0pCgoKZGVmIHNuYXBzaG90KCk6CiAgICAiIiJSZWNvcmQgdGhpcyBtb250aCdzIHRvdGFsIGludmVzdG1lbnQgdmFsdWUgKGZvciB0aGUgdHJlbmQgZ3JhcGgpLiIiIgogICAgdG90YWwgPSBkYigpLmV4ZWN1dGUoIlNFTEVDVCBTVU0oY3VycmVudF92YWx1ZSkgRlJPTSBpbnZlc3RtZW50cyIpLmZldGNob25lKClbMF0gb3IgMAogICAgbW9udGggPSBkYigpLmV4ZWN1dGUoIlNFTEVDVCBzdHJmdGltZSgnJVktJW0nLCdub3cnKSIpLmZldGNob25lKClbMF0KICAgICMga2VlcCBvbmUgcm93IHBlciBtb250aDogcmVwbGFjZSB0aGlzIG1vbnRoJ3Mgc25hcHNob3QKICAgIGRiKCkuZXhlY3V0ZSgiREVMRVRFIEZST00gaW52ZXN0bWVudF9zbmFwc2hvdHMgV0hFUkUgbW9udGg9PyIsIChtb250aCwpKQogICAgZGIoKS5leGVjdXRlKCJJTlNFUlQgSU5UTyBpbnZlc3RtZW50X3NuYXBzaG90cyhtb250aCx0b3RhbF92YWx1ZSkgVkFMVUVTKD8sPykiLCAobW9udGgsIHRvdGFsKSkKICAgIGRiKCkuY29tbWl0KCkKCgojIC0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0gZW50cmllcwpAYXBwLmdldCgiL2FwaS9lbnRyaWVzIikKQGxvZ2luX3JlcXVpcmVkCmRlZiBlbnRyaWVzX2xpc3QoKToKICAgIHJldHVybiBqc29uaWZ5KHJvd3MoIlNFTEVDVCAqIEZST00gZW50cmllcyBPUkRFUiBCWSBkYXRlIERFU0MsIGlkIERFU0MiKSkKCgpAYXBwLnBvc3QoIi9hcGkvZW50cmllcyIpCkBsb2dpbl9yZXF1aXJlZApkZWYgZW50cmllc19jcmVhdGUoKToKICAgIGQgPSByZXF1ZXN0Lmpzb24gb3Ige30KICAgIGN1ciA9IGRiKCkuZXhlY3V0ZSgKICAgICAgICAiSU5TRVJUIElOVE8gZW50cmllcyhraW5kLGRhdGUsZGVzY3JpcHRpb24sY2F0ZWdvcnksYW1vdW50LGFjY291bnRfaWQsIgogICAgICAgICJ0b19hY2NvdW50X2lkLG1vZGUsbm90ZXMscGhvdG8pIFZBTFVFUyg/LD8sPyw/LD8sPyw/LD8sPyw/KSIsCiAgICAgICAgKGQuZ2V0KCJraW5kIiwgImV4cGVuc2UiKSwgZC5nZXQoImRhdGUiKSwgZC5nZXQoImRlc2NyaXB0aW9uIiksCiAgICAgICAgIGQuZ2V0KCJjYXRlZ29yeSIpLCBkLmdldCgiYW1vdW50IiksIGQuZ2V0KCJhY2NvdW50X2lkIiksCiAgICAgICAgIGQuZ2V0KCJ0b19hY2NvdW50X2lkIiksIGQuZ2V0KCJtb2RlIiksIGQuZ2V0KCJub3RlcyIpLCBkLmdldCgicGhvdG8iKSkpCiAgICBkYigpLmNvbW1pdCgpCiAgICByZXR1cm4ganNvbmlmeShvbmUoIlNFTEVDVCAqIEZST00gZW50cmllcyBXSEVSRSBpZD0/IiwgKGN1ci5sYXN0cm93aWQsKSkpLCAyMDEKCgpAYXBwLnB1dCgiL2FwaS9lbnRyaWVzLzxpbnQ6cmlkPiIpCkBsb2dpbl9yZXF1aXJlZApkZWYgZW50cmllc191cGRhdGUocmlkKToKICAgIGQgPSByZXF1ZXN0Lmpzb24gb3Ige30KICAgIGNvbHMgPSBbImtpbmQiLCAiZGF0ZSIsICJkZXNjcmlwdGlvbiIsICJjYXRlZ29yeSIsICJhbW91bnQiLCAiYWNjb3VudF9pZCIsCiAgICAgICAgICAgICJ0b19hY2NvdW50X2lkIiwgIm1vZGUiLCAibm90ZXMiLCAicGhvdG8iXQogICAgc2V0cyA9ICIsICIuam9pbihmIntjfT0/IiBmb3IgYyBpbiBjb2xzIGlmIGMgaW4gZCkKICAgIGlmIHNldHM6CiAgICAgICAgZGIoKS5leGVjdXRlKGYiVVBEQVRFIGVudHJpZXMgU0VUIHtzZXRzfSBXSEVSRSBpZD0/IiwKICAgICAgICAgICAgICAgICAgICAgW2RbY10gZm9yIGMgaW4gY29scyBpZiBjIGluIGRdICsgW3JpZF0pCiAgICAgICAgZGIoKS5jb21taXQoKQogICAgcmV0dXJuIGpzb25pZnkob25lKCJTRUxFQ1QgKiBGUk9NIGVudHJpZXMgV0hFUkUgaWQ9PyIsIChyaWQsKSkpCgoKQGFwcC5kZWxldGUoIi9hcGkvZW50cmllcy88aW50OnJpZD4iKQpAbG9naW5fcmVxdWlyZWQKZGVmIGVudHJpZXNfZGVsZXRlKHJpZCk6CiAgICBkYigpLmV4ZWN1dGUoIkRFTEVURSBGUk9NIGVudHJpZXMgV0hFUkUgaWQ9PyIsIChyaWQsKSkKICAgIGRiKCkuY29tbWl0KCkKICAgIHJldHVybiBqc29uaWZ5KHsib2siOiBUcnVlfSkKCgojIC0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0gY29uc3RydWN0aW9uCkBhcHAuZ2V0KCIvYXBpL3ZlbmRvcnMtZnVsbCIpCkBsb2dpbl9yZXF1aXJlZApkZWYgdmVuZG9yc19mdWxsKCk6CiAgICBvdXQgPSBbXQogICAgZm9yIHYgaW4gcm93cygiU0VMRUNUICogRlJPTSB2ZW5kb3JzIE9SREVSIEJZIG5hbWUiKToKICAgICAgICB2LnVwZGF0ZSh2ZW5kb3JfdG90YWxzKHZbImlkIl0pKQogICAgICAgIG91dC5hcHBlbmQodikKICAgIHJldHVybiBqc29uaWZ5KG91dCkKCgpAYXBwLnBvc3QoIi9hcGkvcHVyY2hhc2VzIikKQGxvZ2luX3JlcXVpcmVkCmRlZiBwdXJjaGFzZV9jcmVhdGUoKToKICAgIGQgPSByZXF1ZXN0Lmpzb24gb3Ige30KICAgIGFtb3VudCA9IChkLmdldCgicXR5Iikgb3IgMCkgKiAoZC5nZXQoInJhdGUiKSBvciAwKQogICAgY3VyID0gZGIoKS5leGVjdXRlKAogICAgICAgICJJTlNFUlQgSU5UTyBwdXJjaGFzZXModmVuZG9yX2lkLGRhdGUsaXRlbSxxdHksdW5pdCxyYXRlLGFtb3VudCxiaWxsX25vLHN0YWdlLG5vdGVzLHBob3RvKSIKICAgICAgICAiIFZBTFVFUyg/LD8sPyw/LD8sPyw/LD8sPyw/LD8pIiwKICAgICAgICAoZC5nZXQoInZlbmRvcl9pZCIpLCBkLmdldCgiZGF0ZSIpLCBkLmdldCgiaXRlbSIpLCBkLmdldCgicXR5IiksCiAgICAgICAgIGQuZ2V0KCJ1bml0IiksIGQuZ2V0KCJyYXRlIiksIGFtb3VudCwgZC5nZXQoImJpbGxfbm8iKSwKICAgICAgICAgZC5nZXQoInN0YWdlIiksIGQuZ2V0KCJub3RlcyIpLCBkLmdldCgicGhvdG8iKSkpCiAgICBkYigpLmNvbW1pdCgpCiAgICByZXR1cm4ganNvbmlmeShvbmUoIlNFTEVDVCAqIEZST00gcHVyY2hhc2VzIFdIRVJFIGlkPT8iLCAoY3VyLmxhc3Ryb3dpZCwpKSksIDIwMQoKCkBhcHAuZ2V0KCIvYXBpL3B1cmNoYXNlcyIpCkBsb2dpbl9yZXF1aXJlZApkZWYgcHVyY2hhc2VfbGlzdCgpOgogICAgcmV0dXJuIGpzb25pZnkocm93cygiU0VMRUNUICogRlJPTSBwdXJjaGFzZXMgT1JERVIgQlkgZGF0ZSBERVNDLCBpZCBERVNDIikpCgoKQGFwcC5kZWxldGUoIi9hcGkvcHVyY2hhc2VzLzxpbnQ6cmlkPiIpCkBsb2dpbl9yZXF1aXJlZApkZWYgcHVyY2hhc2VfZGVsZXRlKHJpZCk6CiAgICBkYigpLmV4ZWN1dGUoIkRFTEVURSBGUk9NIHB1cmNoYXNlcyBXSEVSRSBpZD0/IiwgKHJpZCwpKQogICAgZGIoKS5jb21taXQoKQogICAgcmV0dXJuIGpzb25pZnkoeyJvayI6IFRydWV9KQoKCkBhcHAucG9zdCgiL2FwaS9wYXltZW50cyIpCkBsb2dpbl9yZXF1aXJlZApkZWYgcGF5bWVudF9jcmVhdGUoKToKICAgIGQgPSByZXF1ZXN0Lmpzb24gb3Ige30KICAgIGN1ciA9IGRiKCkuZXhlY3V0ZSgKICAgICAgICAiSU5TRVJUIElOVE8gcGF5bWVudHModmVuZG9yX2lkLGRhdGUsYW1vdW50LGFjY291bnRfaWQsbW9kZSxub3RlcykgVkFMVUVTKD8sPyw/LD8sPyw/KSIsCiAgICAgICAgKGQuZ2V0KCJ2ZW5kb3JfaWQiKSwgZC5nZXQoImRhdGUiKSwgZC5nZXQoImFtb3VudCIpLCBkLmdldCgiYWNjb3VudF9pZCIpLAogICAgICAgICBkLmdldCgibW9kZSIpLCBkLmdldCgibm90ZXMiKSkpCiAgICBkYigpLmNvbW1pdCgpCiAgICByZXR1cm4ganNvbmlmeShvbmUoIlNFTEVDVCAqIEZST00gcGF5bWVudHMgV0hFUkUgaWQ9PyIsIChjdXIubGFzdHJvd2lkLCkpKSwgMjAxCgoKQGFwcC5nZXQoIi9hcGkvcGF5bWVudHMiKQpAbG9naW5fcmVxdWlyZWQKZGVmIHBheW1lbnRfbGlzdCgpOgogICAgcmV0dXJuIGpzb25pZnkocm93cygiU0VMRUNUICogRlJPTSBwYXltZW50cyBPUkRFUiBCWSBkYXRlIERFU0MsIGlkIERFU0MiKSkKCgpAYXBwLmRlbGV0ZSgiL2FwaS9wYXltZW50cy88aW50OnJpZD4iKQpAbG9naW5fcmVxdWlyZWQKZGVmIHBheW1lbnRfZGVsZXRlKHJpZCk6CiAgICBkYigpLmV4ZWN1dGUoIkRFTEVURSBGUk9NIHBheW1lbnRzIFdIRVJFIGlkPT8iLCAocmlkLCkpCiAgICBkYigpLmNvbW1pdCgpCiAgICByZXR1cm4ganNvbmlmeSh7Im9rIjogVHJ1ZX0pCgoKIyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tIHVkaGFhciAvIGJ1ZGdldHMgLyBzZXR0aW5ncwpAYXBwLmdldCgiL2FwaS91ZGhhYXIiKQpAbG9naW5fcmVxdWlyZWQKZGVmIHVkaGFhcl9saXN0KCk6CiAgICByZXR1cm4ganNvbmlmeShyb3dzKCJTRUxFQ1QgKiBGUk9NIHVkaGFhciBPUkRFUiBCWSBkYXRlIERFU0MsIGlkIERFU0MiKSkKCgpAYXBwLnBvc3QoIi9hcGkvdWRoYWFyIikKQGxvZ2luX3JlcXVpcmVkCmRlZiB1ZGhhYXJfY3JlYXRlKCk6CiAgICBkID0gcmVxdWVzdC5qc29uIG9yIHt9CiAgICBjdXIgPSBkYigpLmV4ZWN1dGUoIklOU0VSVCBJTlRPIHVkaGFhcihwZXJzb24sZGF0ZSxkaXJlY3Rpb24sYW1vdW50LG5vdGVzKSBWQUxVRVMoPyw/LD8sPyw/KSIsCiAgICAgICAgICAgICAgICAgICAgICAgKGQuZ2V0KCJwZXJzb24iKSwgZC5nZXQoImRhdGUiKSwgZC5nZXQoImRpcmVjdGlvbiIpLAogICAgICAgICAgICAgICAgICAgICAgICBkLmdldCgiYW1vdW50IiksIGQuZ2V0KCJub3RlcyIpKSkKICAgIGRiKCkuY29tbWl0KCkKICAgIHJldHVybiBqc29uaWZ5KG9uZSgiU0VMRUNUICogRlJPTSB1ZGhhYXIgV0hFUkUgaWQ9PyIsIChjdXIubGFzdHJvd2lkLCkpKSwgMjAxCgoKQGFwcC5kZWxldGUoIi9hcGkvdWRoYWFyLzxpbnQ6cmlkPiIpCkBsb2dpbl9yZXF1aXJlZApkZWYgdWRoYWFyX2RlbGV0ZShyaWQpOgogICAgZGIoKS5leGVjdXRlKCJERUxFVEUgRlJPTSB1ZGhhYXIgV0hFUkUgaWQ9PyIsIChyaWQsKSkKICAgIGRiKCkuY29tbWl0KCkKICAgIHJldHVybiBqc29uaWZ5KHsib2siOiBUcnVlfSkKCgpAYXBwLnJvdXRlKCIvYXBpL2J1ZGdldHMiLCBtZXRob2RzPVsiR0VUIiwgIlBPU1QiXSkKQGxvZ2luX3JlcXVpcmVkCmRlZiBidWRnZXRzKCk6CiAgICBpZiByZXF1ZXN0Lm1ldGhvZCA9PSAiUE9TVCI6CiAgICAgICAgZCA9IHJlcXVlc3QuanNvbiBvciB7fQogICAgICAgIGRiKCkuZXhlY3V0ZSgiSU5TRVJUIElOVE8gYnVkZ2V0cyhzY29wZSxjYXRlZ29yeSxhbW91bnQpIFZBTFVFUyg/LD8sPykgIgogICAgICAgICAgICAgICAgICAgICAiT04gQ09ORkxJQ1Qoc2NvcGUsY2F0ZWdvcnkpIERPIFVQREFURSBTRVQgYW1vdW50PWV4Y2x1ZGVkLmFtb3VudCIsCiAgICAgICAgICAgICAgICAgICAgIChkLmdldCgic2NvcGUiKSwgZC5nZXQoImNhdGVnb3J5IiksIGQuZ2V0KCJhbW91bnQiKSkpCiAgICAgICAgZGIoKS5jb21taXQoKQogICAgcmV0dXJuIGpzb25pZnkocm93cygiU0VMRUNUICogRlJPTSBidWRnZXRzIE9SREVSIEJZIHNjb3BlLCBjYXRlZ29yeSIpKQoKCkBhcHAucm91dGUoIi9hcGkvc2V0dGluZ3MiLCBtZXRob2RzPVsiR0VUIiwgIlBPU1QiXSkKQGxvZ2luX3JlcXVpcmVkCmRlZiBzZXR0aW5ncygpOgogICAgaWYgcmVxdWVzdC5tZXRob2QgPT0gIlBPU1QiOgogICAgICAgIGZvciBrLCB2IGluIChyZXF1ZXN0Lmpzb24gb3Ige30pLml0ZW1zKCk6CiAgICAgICAgICAgIGRiKCkuZXhlY3V0ZSgiSU5TRVJUIElOVE8gc2V0dGluZ3Moa2V5LHZhbHVlKSBWQUxVRVMoPyw/KSAiCiAgICAgICAgICAgICAgICAgICAgICAgICAiT04gQ09ORkxJQ1Qoa2V5KSBETyBVUERBVEUgU0VUIHZhbHVlPWV4Y2x1ZGVkLnZhbHVlIiwgKGssIHN0cih2KSkpCiAgICAgICAgZGIoKS5jb21taXQoKQogICAgcmV0dXJuIGpzb25pZnkoe3JbImtleSJdOiByWyJ2YWx1ZSJdIGZvciByIGluIHJvd3MoIlNFTEVDVCAqIEZST00gc2V0dGluZ3MiKX0pCgoKIyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tIHVwbG9hZHMKQGFwcC5wb3N0KCIvYXBpL3VwbG9hZCIpCkBsb2dpbl9yZXF1aXJlZApkZWYgdXBsb2FkKCk6CiAgICBmID0gcmVxdWVzdC5maWxlcy5nZXQoImZpbGUiKQogICAgaWYgbm90IGY6CiAgICAgICAgcmV0dXJuIGpzb25pZnkoeyJlcnJvciI6ICJubyBmaWxlIn0pLCA0MDAKICAgIG5hbWUgPSB1dWlkLnV1aWQ0KCkuaGV4ICsgb3MucGF0aC5zcGxpdGV4dChmLmZpbGVuYW1lIG9yICIiKVsxXQogICAgb3MubWFrZWRpcnMoVVBMT0FEX0RJUiwgZXhpc3Rfb2s9VHJ1ZSkKICAgIGYuc2F2ZShvcy5wYXRoLmpvaW4oVVBMT0FEX0RJUiwgbmFtZSkpCiAgICByZXR1cm4ganNvbmlmeSh7InBob3RvIjogbmFtZX0pCgoKQGFwcC5nZXQoIi91cGxvYWRzLzxwYXRoOm5hbWU+IikKQGxvZ2luX3JlcXVpcmVkCmRlZiB1cGxvYWRlZChuYW1lKToKICAgIHJldHVybiBzZW5kX2Zyb21fZGlyZWN0b3J5KFVQTE9BRF9ESVIsIG5hbWUpCgoKIyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tIGRhc2hib2FyZApAYXBwLmdldCgiL2FwaS9kYXNoYm9hcmQiKQpAbG9naW5fcmVxdWlyZWQKZGVmIGRhc2hib2FyZCgpOgogICAgYWNjcyA9IHJvd3MoIlNFTEVDVCAqIEZST00gYWNjb3VudHMiKQogICAgZm9yIGEgaW4gYWNjczoKICAgICAgICBhWyJiYWxhbmNlIl0gPSBhY2NvdW50X2JhbGFuY2UoYSkKICAgIGJhbmtfdG90YWwgPSBzdW0oYVsiYmFsYW5jZSJdIGZvciBhIGluIGFjY3MgaWYgYVsidHlwZSJdIGluIFNQRU5EQUJMRSkKICAgIGZkX3RvdGFsID0gc3VtKChhWyJvcGVuaW5nX2JhbGFuY2UiXSBvciAwKSBmb3IgYSBpbiBhY2NzIGlmIGFbInR5cGUiXSBpbiAoIkZEIiwgIlJEIikpCiAgICBjYXJkX2R1ZSA9IHN1bShhWyJiYWxhbmNlIl0gZm9yIGEgaW4gYWNjcyBpZiBhWyJ0eXBlIl0gPT0gIkNyZWRpdCBDYXJkIikKICAgIGludiA9IHJvd3MoIlNFTEVDVCAqIEZST00gaW52ZXN0bWVudHMiKQogICAgaW52X3ZhbHVlID0gc3VtKGlbImN1cnJlbnRfdmFsdWUiXSBvciAwIGZvciBpIGluIGludikKICAgIGludl9pbnZlc3RlZCA9IHN1bShpWyJpbnZlc3RlZCJdIG9yIDAgZm9yIGkgaW4gaW52KQogICAgYXNzZXRzX3RvdGFsID0gc3VtKGFbImN1cnJlbnRfdmFsdWUiXSBvciAwIGZvciBhIGluIHJvd3MoIlNFTEVDVCAqIEZST00gYXNzZXRzIikpCiAgICBsb2Fuc190b3RhbCA9IHN1bShsWyJvdXRzdGFuZGluZyJdIG9yIDAgZm9yIGwgaW4gcm93cygiU0VMRUNUICogRlJPTSBsb2FucyIpKQogICAgdmVuZHMgPSBbXQogICAgZm9yIHYgaW4gcm93cygiU0VMRUNUICogRlJPTSB2ZW5kb3JzIik6CiAgICAgICAgdi51cGRhdGUodmVuZG9yX3RvdGFscyh2WyJpZCJdKSkKICAgICAgICB2ZW5kcy5hcHBlbmQodikKICAgIHZlbmRvcl9kdWUgPSBzdW0odlsiZHVlIl0gZm9yIHYgaW4gdmVuZHMpCiAgICBwZW9wbGUgPSB7fQogICAgZm9yIHIgaW4gcm93cygiU0VMRUNUIERJU1RJTkNUIHBlcnNvbiBGUk9NIHVkaGFhciIpOgogICAgICAgIHBlb3BsZVtyWyJwZXJzb24iXV0gPSB1ZGhhYXJfYmFsYW5jZShyWyJwZXJzb24iXSkKICAgIHRvX3JlY2VpdmUgPSBzdW0odiBmb3IgdiBpbiBwZW9wbGUudmFsdWVzKCkgaWYgdiA+IDApCgogICAgc3QgPSB7clsia2V5Il06IHJbInZhbHVlIl0gZm9yIHIgaW4gcm93cygiU0VMRUNUICogRlJPTSBzZXR0aW5ncyIpfQogICAgY19idWRnZXQgPSBmbG9hdChzdC5nZXQoImNvbnN0cnVjdGlvbl9idWRnZXQiKSBvciAwKQogICAgY19hcmVhID0gZmxvYXQoc3QuZ2V0KCJidWlsdHVwX2FyZWEiKSBvciAwKQogICAgY19zcGVudCA9IHN1bShwWyJhbW91bnQiXSBvciAwIGZvciBwIGluIHJvd3MoIlNFTEVDVCBhbW91bnQgRlJPTSBwdXJjaGFzZXMiKSkKICAgIHN0YWdlcyA9IHJvd3MoIlNFTEVDVCBzdGFnZSwgU1VNKGFtb3VudCkgcyBGUk9NIHB1cmNoYXNlcyBHUk9VUCBCWSBzdGFnZSBPUkRFUiBCWSBzIERFU0MiKQoKICAgIG0gPSBsYW1iZGEgc3FsOiBkYigpLmV4ZWN1dGUoc3FsKS5mZXRjaG9uZSgpWzBdIG9yIDAgICMgbm9xYTogRTczMQogICAgbW9udGhfb3V0ID0gbSgiU0VMRUNUIFNVTShhbW91bnQpIEZST00gZW50cmllcyBXSEVSRSBraW5kPSdleHBlbnNlJyAiCiAgICAgICAgICAgICAgICAgICJBTkQgc3RyZnRpbWUoJyVZLSVtJyxkYXRlKT1zdHJmdGltZSgnJVktJW0nLCdub3cnKSIpCiAgICBtb250aF9wYWlkID0gbSgiU0VMRUNUIFNVTShhbW91bnQpIEZST00gcGF5bWVudHMgIgogICAgICAgICAgICAgICAgICAgIldIRVJFIHN0cmZ0aW1lKCclWS0lbScsZGF0ZSk9c3RyZnRpbWUoJyVZLSVtJywnbm93JykiKQogICAgbW9udGhfaW4gPSBtKCJTRUxFQ1QgU1VNKGFtb3VudCkgRlJPTSBlbnRyaWVzIFdIRVJFIGtpbmQ9J21vbmV5X2luJyAiCiAgICAgICAgICAgICAgICAgIkFORCBzdHJmdGltZSgnJVktJW0nLGRhdGUpPXN0cmZ0aW1lKCclWS0lbScsJ25vdycpIikKICAgIGxpcXVpZCA9IGJhbmtfdG90YWwgKyBpbnZfdmFsdWUgLSB2ZW5kb3JfZHVlIC0gbG9hbnNfdG90YWwgLSBjYXJkX2R1ZQogICAgbmV0X3dvcnRoID0gbGlxdWlkICsgYXNzZXRzX3RvdGFsICsgZmRfdG90YWwgKyB0b19yZWNlaXZlCiAgICByZXR1cm4ganNvbmlmeSh7CiAgICAgICAgImFjY291bnRzIjogYWNjcywgImJhbmtfdG90YWwiOiBiYW5rX3RvdGFsLCAiZmRfdG90YWwiOiBmZF90b3RhbCwKICAgICAgICAiY2FyZF9kdWUiOiBjYXJkX2R1ZSwgImludmVzdG1lbnRzIjogaW52LCAiaW52X3ZhbHVlIjogaW52X3ZhbHVlLAogICAgICAgICJpbnZfaW52ZXN0ZWQiOiBpbnZfaW52ZXN0ZWQsICJpbnZfZ2FpbiI6IGludl92YWx1ZSAtIGludl9pbnZlc3RlZCwKICAgICAgICAiYXNzZXRzX3RvdGFsIjogYXNzZXRzX3RvdGFsLCAibG9hbnNfdG90YWwiOiBsb2Fuc190b3RhbCwKICAgICAgICAidmVuZG9ycyI6IHZlbmRzLCAidmVuZG9yX2R1ZSI6IHZlbmRvcl9kdWUsICJ1ZGhhYXIiOiBwZW9wbGUsCiAgICAgICAgInRvX3JlY2VpdmUiOiB0b19yZWNlaXZlLCAibGlxdWlkIjogbGlxdWlkLCAibmV0X3dvcnRoIjogbmV0X3dvcnRoLAogICAgICAgICJjb25zdHJ1Y3Rpb24iOiB7ImJ1ZGdldCI6IGNfYnVkZ2V0LCAiYXJlYSI6IGNfYXJlYSwgInNwZW50IjogY19zcGVudCwKICAgICAgICAgICAgICAgICAgICAgICAgICJwZXJfc3FmdCI6IChjX3NwZW50IC8gY19hcmVhKSBpZiBjX2FyZWEgZWxzZSAwLAogICAgICAgICAgICAgICAgICAgICAgICAgInN0YWdlcyI6IHN0YWdlc30sCiAgICAgICAgIm1vbnRoIjogeyJpbiI6IG1vbnRoX2luLCAiZGFpbHlfb3V0IjogbW9udGhfb3V0LAogICAgICAgICAgICAgICAgICAiY29uc3RydWN0aW9uX3BhaWQiOiBtb250aF9wYWlkLAogICAgICAgICAgICAgICAgICAib3V0IjogbW9udGhfb3V0ICsgbW9udGhfcGFpZH0sCiAgICAgICAgInNuYXBzaG90cyI6IHJvd3MoIlNFTEVDVCAqIEZST00gaW52ZXN0bWVudF9zbmFwc2hvdHMgT1JERVIgQlkgbW9udGgiKSwKICAgIH0pCgoKIyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tIGV4cG9ydCAvIGJhY2t1cApFWFBPUlRTID0geyJlbnRyaWVzIjogImVudHJpZXMiLCAicHVyY2hhc2VzIjogInB1cmNoYXNlcyIsICJwYXltZW50cyI6ICJwYXltZW50cyIsCiAgICAgICAgICAgImFjY291bnRzIjogImFjY291bnRzIiwgImludmVzdG1lbnRzIjogImludmVzdG1lbnRzIiwKICAgICAgICAgICAiYXNzZXRzIjogImFzc2V0cyIsICJsb2FucyI6ICJsb2FucyIsICJ1ZGhhYXIiOiAidWRoYWFyIn0KCgpAYXBwLmdldCgiL2FwaS9leHBvcnQuY3N2IikKQGxvZ2luX3JlcXVpcmVkCmRlZiBleHBvcnRfY3N2KCk6CiAgICB0YWJsZSA9IEVYUE9SVFMuZ2V0KHJlcXVlc3QuYXJncy5nZXQoIm1vZHVsZSIsICJlbnRyaWVzIiksICJlbnRyaWVzIikKICAgIGRhdGEgPSByb3dzKGYiU0VMRUNUICogRlJPTSB7dGFibGV9IikKICAgIGJ1ZiA9IGlvLlN0cmluZ0lPKCkKICAgIGlmIGRhdGE6CiAgICAgICAgdyA9IGNzdi5EaWN0V3JpdGVyKGJ1ZiwgZmllbGRuYW1lcz1saXN0KGRhdGFbMF0ua2V5cygpKSkKICAgICAgICB3LndyaXRlaGVhZGVyKCkKICAgICAgICB3LndyaXRlcm93cyhkYXRhKQogICAgZnJvbSBmbGFzayBpbXBvcnQgUmVzcG9uc2UKICAgIHJldHVybiBSZXNwb25zZShidWYuZ2V0dmFsdWUoKSwgbWltZXR5cGU9InRleHQvY3N2IiwKICAgICAgICAgICAgICAgICAgICBoZWFkZXJzPXsiQ29udGVudC1EaXNwb3NpdGlvbiI6IGYiYXR0YWNobWVudDsgZmlsZW5hbWU9e3RhYmxlfS5jc3YifSkKCgpAYXBwLmdldCgiL2FwaS9iYWNrdXAuanNvbiIpCkBsb2dpbl9yZXF1aXJlZApkZWYgYmFja3VwKCk6CiAgICBkYXRhID0ge3Q6IHJvd3MoZiJTRUxFQ1QgKiBGUk9NIHt0fSIpIGZvciB0IGluCiAgICAgICAgICAgIGxpc3QoRVhQT1JUUy52YWx1ZXMoKSkgKyBbInZlbmRvcnMiLCAicmVjdXJyaW5nIiwgImJ1ZGdldHMiLCAic2V0dGluZ3MiXX0KICAgIGZyb20gZmxhc2sgaW1wb3J0IFJlc3BvbnNlCiAgICByZXR1cm4gUmVzcG9uc2UoanNvbi5kdW1wcyhkYXRhLCBpbmRlbnQ9MSksIG1pbWV0eXBlPSJhcHBsaWNhdGlvbi9qc29uIiwKICAgICAgICAgICAgICAgICAgICBoZWFkZXJzPXsiQ29udGVudC1EaXNwb3NpdGlvbiI6ICJhdHRhY2htZW50OyBmaWxlbmFtZT1tb25leS1odWItYmFja3VwLmpzb24ifSkKCgpAYXBwLnBvc3QoIi9hcGkvaW1wb3J0Lmpzb24iKQpAbG9naW5fcmVxdWlyZWQKZGVmIGltcG9ydF9qc29uKCk6CiAgICBkYXRhID0gcmVxdWVzdC5qc29uIG9yIHt9CiAgICBmb3IgdGFibGUsIGl0ZW1zIGluIGRhdGEuaXRlbXMoKToKICAgICAgICBpZiB0YWJsZSBub3QgaW4gbGlzdChFWFBPUlRTLnZhbHVlcygpKSArIFsidmVuZG9ycyIsICJyZWN1cnJpbmciLCAiYnVkZ2V0cyIsICJzZXR0aW5ncyJdOgogICAgICAgICAgICBjb250aW51ZQogICAgICAgIGZvciBpdGVtIGluIGl0ZW1zOgogICAgICAgICAgICBjb2xzID0gbGlzdChpdGVtLmtleXMoKSkKICAgICAgICAgICAgZGIoKS5leGVjdXRlKGYiSU5TRVJUIE9SIFJFUExBQ0UgSU5UTyB7dGFibGV9KHsnLCcuam9pbihjb2xzKX0pICIKICAgICAgICAgICAgICAgICAgICAgICAgIGYiVkFMVUVTKHsnLCcuam9pbignPycgKiBsZW4oY29scykpfSkiLCBbaXRlbVtjXSBmb3IgYyBpbiBjb2xzXSkKICAgIGRiKCkuY29tbWl0KCkKICAgIHJldHVybiBqc29uaWZ5KHsib2siOiBUcnVlfSkKCgojIC0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0gcGFnZXMKQGFwcC5nZXQoIi8iKQpkZWYgaW5kZXgoKToKICAgIHJldHVybiByZW5kZXJfdGVtcGxhdGUoImluZGV4Lmh0bWwiKQoKCkBhcHAuZ2V0KCIvbWFuaWZlc3QuanNvbiIpCmRlZiBtYW5pZmVzdCgpOgogICAgcmV0dXJuIHNlbmRfZnJvbV9kaXJlY3Rvcnkob3MucGF0aC5qb2luKEJBU0UsICJzdGF0aWMiKSwgIm1hbmlmZXN0Lmpzb24iKQoKCkBhcHAuZ2V0KCIvc3cuanMiKQpkZWYgc3coKToKICAgIHJldHVybiBzZW5kX2Zyb21fZGlyZWN0b3J5KG9zLnBhdGguam9pbihCQVNFLCAic3RhdGljIiksICJzdy5qcyIpCgoKaWYgX19uYW1lX18gPT0gIl9fbWFpbl9fIjoKICAgIGFwcC5ydW4oaG9zdD0iMC4wLjAuMCIsIHBvcnQ9aW50KG9zLmVudmlyb24uZ2V0KCJQT1JUIiwgIjgwODAiKSkpCg==
+"""Personal Money Hub — single-user personal finance app.
+
+Flask + SQLite. All money logic lives here so balances/dues have ONE source
+of truth:
+  * Bank balance = opening + money_in + adjustments - expenses
+                   - construction payments - transfers out + transfers in
+  * Credit-card "balance" = amount DUE = opening + expenses - transfers in
+    (paying the card bill is a transfer bank -> card).
+  * Vendor due = sum(purchases) - sum(payments)
+Because balances are computed from entries, editing/deleting an entry
+automatically restores the balance. Nothing stores a mutable balance.
+"""
+import csv
+import io
+import json
+import os
+import sqlite3
+import uuid
+from functools import wraps
+
+from flask import (Flask, g, jsonify, redirect, render_template, request,
+                   send_from_directory, session)
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.environ.get("DATA_DIR", os.path.join(BASE, "data"))
+DB_PATH = os.path.join(DATA_DIR, "money.db")
+UPLOAD_DIR = os.path.join(DATA_DIR, "uploads")
+
+app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY", "change-me-in-env")
+APP_PIN = os.environ.get("APP_PIN", "1234")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS accounts(
+  id INTEGER PRIMARY KEY, name TEXT, bank TEXT, type TEXT, last4 TEXT,
+  opening_balance REAL DEFAULT 0, interest_rate REAL, maturity_date TEXT,
+  maturity_value REAL, created TEXT DEFAULT (date('now')));
+CREATE TABLE IF NOT EXISTS entries(
+  id INTEGER PRIMARY KEY, kind TEXT, date TEXT, description TEXT,
+  category TEXT, amount REAL, account_id INTEGER, to_account_id INTEGER,
+  mode TEXT, notes TEXT, photo TEXT, created TEXT DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS vendors(
+  id INTEGER PRIMARY KEY, name TEXT, type TEXT, phone TEXT);
+CREATE TABLE IF NOT EXISTS purchases(
+  id INTEGER PRIMARY KEY, vendor_id INTEGER, date TEXT, item TEXT,
+  qty REAL, unit TEXT, rate REAL, amount REAL, bill_no TEXT, stage TEXT,
+  notes TEXT, photo TEXT);
+CREATE TABLE IF NOT EXISTS payments(
+  id INTEGER PRIMARY KEY, vendor_id INTEGER, date TEXT, amount REAL,
+  account_id INTEGER, mode TEXT, notes TEXT);
+CREATE TABLE IF NOT EXISTS investments(
+  id INTEGER PRIMARY KEY, type TEXT, name TEXT, invested REAL,
+  current_value REAL, updated_at TEXT DEFAULT (date('now')));
+CREATE TABLE IF NOT EXISTS investment_snapshots(
+  id INTEGER PRIMARY KEY, month TEXT, total_value REAL);
+CREATE TABLE IF NOT EXISTS assets(
+  id INTEGER PRIMARY KEY, type TEXT, name TEXT, purchase_date TEXT,
+  purchase_cost REAL, current_value REAL, notes TEXT);
+CREATE TABLE IF NOT EXISTS loans(
+  id INTEGER PRIMARY KEY, name TEXT, outstanding REAL, emi REAL,
+  emi_day INTEGER, end_date TEXT);
+CREATE TABLE IF NOT EXISTS udhaar(
+  id INTEGER PRIMARY KEY, person TEXT, date TEXT, direction TEXT,
+  amount REAL, notes TEXT);
+CREATE TABLE IF NOT EXISTS recurring(
+  id INTEGER PRIMARY KEY, description TEXT, amount REAL, day INTEGER,
+  account_id INTEGER, kind TEXT, category TEXT, active INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS budgets(
+  id INTEGER PRIMARY KEY, scope TEXT, category TEXT, amount REAL,
+  UNIQUE(scope, category));
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+"""
+
+
+def db():
+    if "db" not in g:
+        os.makedirs(UPLOAD_DIR, exist_ok=True)
+        g.db = sqlite3.connect(DB_PATH)
+        g.db.row_factory = sqlite3.Row
+        g.db.executescript(SCHEMA)
+    return g.db
+
+
+@app.teardown_appcontext
+def close_db(_exc):
+    conn = g.pop("db", None)
+    if conn:
+        conn.close()
+
+
+def rows(sql, args=()):
+    return [dict(r) for r in db().execute(sql, args).fetchall()]
+
+
+def one(sql, args=()):
+    r = db().execute(sql, args).fetchone()
+    return dict(r) if r else None
+
+
+# ---------------------------------------------------------------- money logic
+SPENDABLE = ("Savings", "Current", "Cash")
+
+
+def account_balance(acc):
+    """Ledger balance for one account (see module docstring)."""
+    aid = acc["id"]
+    q = lambda sql, a=(): db().execute(sql, a).fetchone()[0] or 0  # noqa: E731
+    money_in = q("SELECT SUM(amount) FROM entries WHERE kind='money_in' AND account_id=?", (aid,))
+    adj = q("SELECT SUM(amount) FROM entries WHERE kind='adjustment' AND account_id=?", (aid,))
+    spent = q("SELECT SUM(amount) FROM entries WHERE kind='expense' AND account_id=?", (aid,))
+    paid = q("SELECT SUM(amount) FROM payments WHERE account_id=?", (aid,))
+    t_out = q("SELECT SUM(amount) FROM entries WHERE kind='transfer' AND account_id=?", (aid,))
+    t_in = q("SELECT SUM(amount) FROM entries WHERE kind='transfer' AND to_account_id=?", (aid,))
+    opening = acc["opening_balance"] or 0
+    if acc["type"] == "Credit Card":  # balance = due
+        return opening + spent - t_in
+    return opening + money_in + adj - spent - paid - t_out + t_in
+
+
+def vendor_totals(vid):
+    q = lambda sql: db().execute(sql, (vid,)).fetchone()[0] or 0  # noqa: E731
+    purchased = q("SELECT SUM(amount) FROM purchases WHERE vendor_id=?")
+    paid = q("SELECT SUM(amount) FROM payments WHERE vendor_id=?")
+    return {"purchased": purchased, "paid": paid, "due": purchased - paid}
+
+
+def udhaar_balance(person):
+    tot = {"given": 0, "returned": 0, "taken": 0, "repaid": 0}
+    for r in rows("SELECT direction, SUM(amount) s FROM udhaar WHERE person=? GROUP BY direction", (person,)):
+        tot[r["direction"]] = r["s"] or 0
+    return (tot["given"] - tot["returned"]) - (tot["taken"] - tot["repaid"])
+
+
+# ---------------------------------------------------------------- auth
+def login_required(fn):
+    @wraps(fn)
+    def wrap(*a, **kw):
+        if not session.get("ok"):
+            return jsonify({"error": "login required"}), 401
+        return fn(*a, **kw)
+    return wrap
+
+
+@app.get("/health")
+def health():
+    return jsonify({"ok": True})
+
+
+@app.post("/api/login")
+def login():
+    if (request.json or {}).get("pin") == APP_PIN:
+        session["ok"] = True
+        return jsonify({"ok": True})
+    return jsonify({"error": "wrong PIN"}), 403
+
+
+@app.post("/api/logout")
+def logout():
+    session.clear()
+    return jsonify({"ok": True})
+
+
+# ---------------------------------------------------------------- generic CRUD
+TABLES = {
+    "accounts": ["name", "bank", "type", "last4", "opening_balance",
+                 "interest_rate", "maturity_date", "maturity_value"],
+    "vendors": ["name", "type", "phone"],
+    "investments": ["type", "name", "invested", "current_value"],
+    "assets": ["type", "name", "purchase_date", "purchase_cost",
+               "current_value", "notes"],
+    "loans": ["name", "outstanding", "emi", "emi_day", "end_date"],
+    "recurring": ["description", "amount", "day", "account_id", "kind",
+                  "category", "active"],
+}
+
+
+def crud(table):
+    cols = TABLES[table]
+
+    def list_():
+        return jsonify(rows(f"SELECT * FROM {table} ORDER BY id"))
+
+    def create():
+        d = request.json or {}
+        vals = [d.get(c) for c in cols]
+        cur = db().execute(
+            f"INSERT INTO {table}({','.join(cols)}) VALUES({','.join('?' * len(cols))})", vals)
+        db().commit()
+        if table == "investments":
+            snapshot()
+        return jsonify(one(f"SELECT * FROM {table} WHERE id=?", (cur.lastrowid,))), 201
+
+    def update(rid):
+        d = request.json or {}
+        sets = ", ".join(f"{c}=?" for c in cols if c in d)
+        if sets:
+            db().execute(f"UPDATE {table} SET {sets} WHERE id=?",
+                         [d[c] for c in cols if c in d] + [rid])
+            db().commit()
+        if table == "investments":
+            snapshot()
+        return jsonify(one(f"SELECT * FROM {table} WHERE id=?", (rid,)))
+
+    def delete(rid):
+        db().execute(f"DELETE FROM {table} WHERE id=?", (rid,))
+        db().commit()
+        return jsonify({"ok": True})
+
+    return list_, create, update, delete
+
+
+for _t in TABLES:
+    _l, _c, _u, _d = crud(_t)
+    app.add_url_rule(f"/api/{_t}", endpoint=f"{_t}_list", view_func=login_required(_l), methods=["GET"])
+    app.add_url_rule(f"/api/{_t}", endpoint=f"{_t}_create", view_func=login_required(_c), methods=["POST"])
+    app.add_url_rule(f"/api/{_t}/<int:rid>", endpoint=f"{_t}_upd", view_func=login_required(_u), methods=["PUT"])
+    app.add_url_rule(f"/api/{_t}/<int:rid>", endpoint=f"{_t}_del", view_func=login_required(_d), methods=["DELETE"])
+
+
+def snapshot():
+    """Record this month's total investment value (for the trend graph)."""
+    total = db().execute("SELECT SUM(current_value) FROM investments").fetchone()[0] or 0
+    month = db().execute("SELECT strftime('%Y-%m','now')").fetchone()[0]
+    # keep one row per month: replace this month's snapshot
+    db().execute("DELETE FROM investment_snapshots WHERE month=?", (month,))
+    db().execute("INSERT INTO investment_snapshots(month,total_value) VALUES(?,?)", (month, total))
+    db().commit()
+
+
+# ---------------------------------------------------------------- entries
+@app.get("/api/entries")
+@login_required
+def entries_list():
+    return jsonify(rows("SELECT * FROM entries ORDER BY date DESC, id DESC"))
+
+
+@app.post("/api/entries")
+@login_required
+def entries_create():
+    d = request.json or {}
+    cur = db().execute(
+        "INSERT INTO entries(kind,date,description,category,amount,account_id,"
+        "to_account_id,mode,notes,photo) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        (d.get("kind", "expense"), d.get("date"), d.get("description"),
+         d.get("category"), d.get("amount"), d.get("account_id"),
+         d.get("to_account_id"), d.get("mode"), d.get("notes"), d.get("photo")))
+    db().commit()
+    return jsonify(one("SELECT * FROM entries WHERE id=?", (cur.lastrowid,))), 201
+
+
+@app.put("/api/entries/<int:rid>")
+@login_required
+def entries_update(rid):
+    d = request.json or {}
+    cols = ["kind", "date", "description", "category", "amount", "account_id",
+            "to_account_id", "mode", "notes", "photo"]
+    sets = ", ".join(f"{c}=?" for c in cols if c in d)
+    if sets:
+        db().execute(f"UPDATE entries SET {sets} WHERE id=?",
+                     [d[c] for c in cols if c in d] + [rid])
+        db().commit()
+    return jsonify(one("SELECT * FROM entries WHERE id=?", (rid,)))
+
+
+@app.delete("/api/entries/<int:rid>")
+@login_required
+def entries_delete(rid):
+    db().execute("DELETE FROM entries WHERE id=?", (rid,))
+    db().commit()
+    return jsonify({"ok": True})
+
+
+# ---------------------------------------------------------------- construction
+@app.get("/api/vendors-full")
+@login_required
+def vendors_full():
+    out = []
+    for v in rows("SELECT * FROM vendors ORDER BY name"):
+        v.update(vendor_totals(v["id"]))
+        out.append(v)
+    return jsonify(out)
+
+
+@app.post("/api/purchases")
+@login_required
+def purchase_create():
+    d = request.json or {}
+    amount = (d.get("qty") or 0) * (d.get("rate") or 0)
+    cur = db().execute(
+        "INSERT INTO purchases(vendor_id,date,item,qty,unit,rate,amount,bill_no,stage,notes,photo)"
+        " VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        (d.get("vendor_id"), d.get("date"), d.get("item"), d.get("qty"),
+         d.get("unit"), d.get("rate"), amount, d.get("bill_no"),
+         d.get("stage"), d.get("notes"), d.get("photo")))
+    db().commit()
+    return jsonify(one("SELECT * FROM purchases WHERE id=?", (cur.lastrowid,))), 201
+
+
+@app.get("/api/purchases")
+@login_required
+def purchase_list():
+    return jsonify(rows("SELECT * FROM purchases ORDER BY date DESC, id DESC"))
+
+
+@app.delete("/api/purchases/<int:rid>")
+@login_required
+def purchase_delete(rid):
+    db().execute("DELETE FROM purchases WHERE id=?", (rid,))
+    db().commit()
+    return jsonify({"ok": True})
+
+
+@app.post("/api/payments")
+@login_required
+def payment_create():
+    d = request.json or {}
+    cur = db().execute(
+        "INSERT INTO payments(vendor_id,date,amount,account_id,mode,notes) VALUES(?,?,?,?,?,?)",
+        (d.get("vendor_id"), d.get("date"), d.get("amount"), d.get("account_id"),
+         d.get("mode"), d.get("notes")))
+    db().commit()
+    return jsonify(one("SELECT * FROM payments WHERE id=?", (cur.lastrowid,))), 201
+
+
+@app.get("/api/payments")
+@login_required
+def payment_list():
+    return jsonify(rows("SELECT * FROM payments ORDER BY date DESC, id DESC"))
+
+
+@app.delete("/api/payments/<int:rid>")
+@login_required
+def payment_delete(rid):
+    db().execute("DELETE FROM payments WHERE id=?", (rid,))
+    db().commit()
+    return jsonify({"ok": True})
+
+
+# ---------------------------------------------------------------- udhaar / budgets / settings
+@app.get("/api/udhaar")
+@login_required
+def udhaar_list():
+    return jsonify(rows("SELECT * FROM udhaar ORDER BY date DESC, id DESC"))
+
+
+@app.post("/api/udhaar")
+@login_required
+def udhaar_create():
+    d = request.json or {}
+    cur = db().execute("INSERT INTO udhaar(person,date,direction,amount,notes) VALUES(?,?,?,?,?)",
+                       (d.get("person"), d.get("date"), d.get("direction"),
+                        d.get("amount"), d.get("notes")))
+    db().commit()
+    return jsonify(one("SELECT * FROM udhaar WHERE id=?", (cur.lastrowid,))), 201
+
+
+@app.delete("/api/udhaar/<int:rid>")
+@login_required
+def udhaar_delete(rid):
+    db().execute("DELETE FROM udhaar WHERE id=?", (rid,))
+    db().commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/budgets", methods=["GET", "POST"])
+@login_required
+def budgets():
+    if request.method == "POST":
+        d = request.json or {}
+        db().execute("INSERT INTO budgets(scope,category,amount) VALUES(?,?,?) "
+                     "ON CONFLICT(scope,category) DO UPDATE SET amount=excluded.amount",
+                     (d.get("scope"), d.get("category"), d.get("amount")))
+        db().commit()
+    return jsonify(rows("SELECT * FROM budgets ORDER BY scope, category"))
+
+
+@app.route("/api/settings", methods=["GET", "POST"])
+@login_required
+def settings():
+    if request.method == "POST":
+        for k, v in (request.json or {}).items():
+            db().execute("INSERT INTO settings(key,value) VALUES(?,?) "
+                         "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (k, str(v)))
+        db().commit()
+    return jsonify({r["key"]: r["value"] for r in rows("SELECT * FROM settings")})
+
+
+# ---------------------------------------------------------------- uploads
+@app.post("/api/upload")
+@login_required
+def upload():
+    f = request.files.get("file")
+    if not f:
+        return jsonify({"error": "no file"}), 400
+    name = uuid.uuid4().hex + os.path.splitext(f.filename or "")[1]
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    f.save(os.path.join(UPLOAD_DIR, name))
+    return jsonify({"photo": name})
+
+
+@app.get("/uploads/<path:name>")
+@login_required
+def uploaded(name):
+    return send_from_directory(UPLOAD_DIR, name)
+
+
+# ---------------------------------------------------------------- dashboard
+@app.get("/api/dashboard")
+@login_required
+def dashboard():
+    accs = rows("SELECT * FROM accounts")
+    for a in accs:
+        a["balance"] = account_balance(a)
+    bank_total = sum(a["balance"] for a in accs if a["type"] in SPENDABLE)
+    fd_total = sum((a["opening_balance"] or 0) for a in accs if a["type"] in ("FD", "RD"))
+    card_due = sum(a["balance"] for a in accs if a["type"] == "Credit Card")
+    inv = rows("SELECT * FROM investments")
+    inv_value = sum(i["current_value"] or 0 for i in inv)
+    inv_invested = sum(i["invested"] or 0 for i in inv)
+    assets_total = sum(a["current_value"] or 0 for a in rows("SELECT * FROM assets"))
+    loans_total = sum(l["outstanding"] or 0 for l in rows("SELECT * FROM loans"))
+    vends = []
+    for v in rows("SELECT * FROM vendors"):
+        v.update(vendor_totals(v["id"]))
+        vends.append(v)
+    vendor_due = sum(v["due"] for v in vends)
+    people = {}
+    for r in rows("SELECT DISTINCT person FROM udhaar"):
+        people[r["person"]] = udhaar_balance(r["person"])
+    to_receive = sum(v for v in people.values() if v > 0)
+
+    st = {r["key"]: r["value"] for r in rows("SELECT * FROM settings")}
+    c_budget = float(st.get("construction_budget") or 0)
+    c_area = float(st.get("builtup_area") or 0)
+    c_spent = sum(p["amount"] or 0 for p in rows("SELECT amount FROM purchases"))
+    stages = rows("SELECT stage, SUM(amount) s FROM purchases GROUP BY stage ORDER BY s DESC")
+
+    m = lambda sql: db().execute(sql).fetchone()[0] or 0  # noqa: E731
+    month_out = m("SELECT SUM(amount) FROM entries WHERE kind='expense' "
+                  "AND strftime('%Y-%m',date)=strftime('%Y-%m','now')")
+    month_paid = m("SELECT SUM(amount) FROM payments "
+                   "WHERE strftime('%Y-%m',date)=strftime('%Y-%m','now')")
+    month_in = m("SELECT SUM(amount) FROM entries WHERE kind='money_in' "
+                 "AND strftime('%Y-%m',date)=strftime('%Y-%m','now')")
+    liquid = bank_total + inv_value - vendor_due - loans_total - card_due
+    net_worth = liquid + assets_total + fd_total + to_receive
+    return jsonify({
+        "accounts": accs, "bank_total": bank_total, "fd_total": fd_total,
+        "card_due": card_due, "investments": inv, "inv_value": inv_value,
+        "inv_invested": inv_invested, "inv_gain": inv_value - inv_invested,
+        "assets_total": assets_total, "loans_total": loans_total,
+        "vendors": vends, "vendor_due": vendor_due, "udhaar": people,
+        "to_receive": to_receive, "liquid": liquid, "net_worth": net_worth,
+        "construction": {"budget": c_budget, "area": c_area, "spent": c_spent,
+                         "per_sqft": (c_spent / c_area) if c_area else 0,
+                         "stages": stages},
+        "month": {"in": month_in, "daily_out": month_out,
+                  "construction_paid": month_paid,
+                  "out": month_out + month_paid},
+        "snapshots": rows("SELECT * FROM investment_snapshots ORDER BY month"),
+    })
+
+
+# ---------------------------------------------------------------- export / backup
+EXPORTS = {"entries": "entries", "purchases": "purchases", "payments": "payments",
+           "accounts": "accounts", "investments": "investments",
+           "assets": "assets", "loans": "loans", "udhaar": "udhaar"}
+
+
+@app.get("/api/export.csv")
+@login_required
+def export_csv():
+    table = EXPORTS.get(request.args.get("module", "entries"), "entries")
+    data = rows(f"SELECT * FROM {table}")
+    buf = io.StringIO()
+    if data:
+        w = csv.DictWriter(buf, fieldnames=list(data[0].keys()))
+        w.writeheader()
+        w.writerows(data)
+    from flask import Response
+    return Response(buf.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f"attachment; filename={table}.csv"})
+
+
+@app.get("/api/backup.json")
+@login_required
+def backup():
+    data = {t: rows(f"SELECT * FROM {t}") for t in
+            list(EXPORTS.values()) + ["vendors", "recurring", "budgets", "settings"]}
+    from flask import Response
+    return Response(json.dumps(data, indent=1), mimetype="application/json",
+                    headers={"Content-Disposition": "attachment; filename=money-hub-backup.json"})
+
+
+@app.post("/api/import.json")
+@login_required
+def import_json():
+    data = request.json or {}
+    for table, items in data.items():
+        if table not in list(EXPORTS.values()) + ["vendors", "recurring", "budgets", "settings"]:
+            continue
+        for item in items:
+            cols = list(item.keys())
+            db().execute(f"INSERT OR REPLACE INTO {table}({','.join(cols)}) "
+                         f"VALUES({','.join('?' * len(cols))})", [item[c] for c in cols])
+    db().commit()
+    return jsonify({"ok": True})
+
+
+# ---------------------------------------------------------------- pages
+@app.get("/")
+def index():
+    return render_template("index.html")
+
+
+@app.get("/manifest.json")
+def manifest():
+    return send_from_directory(os.path.join(BASE, "static"), "manifest.json")
+
+
+@app.get("/sw.js")
+def sw():
+    return send_from_directory(os.path.join(BASE, "static"), "sw.js")
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "8080")))
