@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS vendors(
 CREATE TABLE IF NOT EXISTS purchases(
   id INTEGER PRIMARY KEY, vendor_id INTEGER, date TEXT, item TEXT,
   qty REAL, unit TEXT, rate REAL, amount REAL, bill_no TEXT, stage TEXT,
-  notes TEXT, photo TEXT);
+  notes TEXT, photo TEXT, material TEXT);
 CREATE TABLE IF NOT EXISTS payments(
   id INTEGER PRIMARY KEY, vendor_id INTEGER, date TEXT, amount REAL,
   account_id INTEGER, mode TEXT, notes TEXT);
@@ -78,6 +78,10 @@ def db():
         g.db = sqlite3.connect(DB_PATH)
         g.db.row_factory = sqlite3.Row
         g.db.executescript(SCHEMA)
+        cols = [r[1] for r in g.db.execute("PRAGMA table_info(purchases)")]
+        if "material" not in cols:
+            g.db.execute("ALTER TABLE purchases ADD COLUMN material TEXT")
+            g.db.commit()
     return g.db
 
 
@@ -287,11 +291,11 @@ def purchase_create():
     d = request.json or {}
     amount = (d.get("qty") or 0) * (d.get("rate") or 0)
     cur = db().execute(
-        "INSERT INTO purchases(vendor_id,date,item,qty,unit,rate,amount,bill_no,stage,notes,photo)"
-        " VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO purchases(vendor_id,date,item,qty,unit,rate,amount,bill_no,stage,notes,photo,material)"
+        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
         (d.get("vendor_id"), d.get("date"), d.get("item"), d.get("qty"),
          d.get("unit"), d.get("rate"), amount, d.get("bill_no"),
-         d.get("stage"), d.get("notes"), d.get("photo")))
+         d.get("stage"), d.get("notes"), d.get("photo"), d.get("material")))
     db().commit()
     return jsonify(one("SELECT * FROM purchases WHERE id=?", (cur.lastrowid,))), 201
 
@@ -312,7 +316,7 @@ def purchase_update(rid):
     merged = {**cur, **{k: d[k] for k in d if k in cur and k != "id"}}
     merged["amount"] = (merged.get("qty") or 0) * (merged.get("rate") or 0)
     cols = ["vendor_id", "date", "item", "qty", "unit", "rate", "amount",
-            "bill_no", "stage", "notes", "photo"]
+            "bill_no", "stage", "notes", "photo", "material"]
     db().execute(f"UPDATE purchases SET {', '.join(c + '=?' for c in cols)} WHERE id=?",
                  [merged.get(c) for c in cols] + [rid])
     db().commit()
