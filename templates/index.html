@@ -23,6 +23,17 @@
   input,select,textarea{width:100%;padding:10px;margin:4px 0 10px;border:1px solid #ccc;border-radius:8px;font-size:15px}
   dialog{border:none;border-radius:16px;width:min(94vw,480px);max-height:88vh;overflow:auto}
   .hidden{display:none} a{color:#14532d}
+  .hero{background:linear-gradient(135deg,#14532d,#16a34a);color:#fff;border-radius:16px;padding:18px;margin-bottom:12px;box-shadow:0 2px 8px #14532d33}
+  .hero .muted{color:#bbf7d0}.hero .big{font-size:34px}
+  .chips{display:flex;gap:6px;margin:8px 0}
+  .chip{border:1px solid #14532d55;background:#fff;color:#14532d;border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer}
+  .chip.on{background:#14532d;color:#fff}
+  .hero .chip{background:#ffffff22;color:#fff;border-color:#ffffff55}.hero .chip.on{background:#fff;color:#14532d}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat{background:#f6f7f6;border-radius:10px;padding:8px 10px}.stat b{display:block;font-size:16px}
+  .insight{background:#f0fdf4;border-left:3px solid #16a34a;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13px}
+  .seg{display:flex;height:10px;border-radius:5px;overflow:hidden;background:#e5e7eb;margin:6px 0}
+  .seg>i{display:block;height:100%}
 </style>
 </head>
 <body>
@@ -95,37 +106,89 @@ async function load(){
 }
 function show(v){['home','expenses','construction','more'].forEach(x=>$('#view-'+x).classList.toggle('hidden',x!==v));}
 
+let NW_MODE='total', EXP_MODE='this';
+function monthKey(offset){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-offset);return d.toISOString().slice(0,7);}
+function expStats(offset){
+  const mk=monthKey(offset), ex=ENTRIES.filter(e=>e.kind==='expense'&&(e.date||'').startsWith(mk));
+  const total=ex.reduce((s,e)=>s+(+e.amount||0),0);
+  const cats={}; ex.forEach(e=>{const c=e.category||'Other';cats[c]=(cats[c]||0)+(+e.amount||0);});
+  const top=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const todayTot=ENTRIES.filter(e=>e.kind==='expense'&&e.date===today()).reduce((s,e)=>s+(+e.amount||0),0);
+  const days=offset===0?new Date().getDate():30;
+  return {total,top,todayTot,avg:days?total/days:0};
+}
+function dailyCardHTML(){
+  const s=expStats(EXP_MODE==='this'?0:1), prev=expStats(EXP_MODE==='this'?1:2);
+  const diff=prev.total?Math.round(100*(s.total-prev.total)/prev.total):0;
+  return `<b>🧾 Daily Expenses</b>
+    <div class="chips"><button class="chip ${EXP_MODE==='this'?'on':''}" onclick="EXP_MODE='this';refreshDaily()">This Month</button>
+    <button class="chip ${EXP_MODE==='last'?'on':''}" onclick="EXP_MODE='last';refreshDaily()">Last Month</button></div>
+    <div class="grid"><div class="stat"><span class="muted">Month total</span><b>${inr(s.total)}</b></div>
+    <div class="stat"><span class="muted">vs previous</span><b class="${diff>0?'red':'green'}">${prev.total?(diff>0?'▲ ':'▼ ')+Math.abs(diff)+'%':'—'}</b></div>
+    <div class="stat"><span class="muted">Today</span><b>${inr(s.todayTot)}</b></div>
+    <div class="stat"><span class="muted">Daily average</span><b>${inr(s.avg)}</b></div></div>
+    ${s.top.length?`<div style="margin-top:8px"><span class="muted">Top categories</span>${s.top.map(([c,v])=>`
+      <div class="row"><span>${c}</span><span>${inr(v)}</span></div><div class="bar"><i style="width:${s.total?Math.round(100*v/s.total):0}%"></i></div>`).join('')}</div>`:'<p class="muted">No expenses in this period yet.</p>'}`;
+}
+function refreshDaily(){$('#dailyCard').innerHTML=dailyCardHTML();}
 function renderHome(){
   const alerts=[];
-  if(D.vendor_due>0) alerts.push(`⚠ Vendor due ${inr(D.vendor_due)}`);
-  D.accounts.filter(a=>a.maturity_date).forEach(a=>{const d=(new Date(a.maturity_date)-new Date())/864e5;
+  if(D.vendor_due>0) alerts.push(`⚠ Vendor due ${inr(D.vendor_due)} — check Construction tab`);
+  if(D.card_due>0) alerts.push(`⚠ Credit card due ${inr(D.card_due)}`);
+  (D.accounts||[]).filter(a=>a.maturity_date).forEach(a=>{const d=(new Date(a.maturity_date)-new Date())/864e5;
     if(d>=0&&d<=30) alerts.push(`⚠ ${a.name} matures in ${Math.ceil(d)} days`);});
+  (D.accounts||[]).filter(a=>a.balance<0).forEach(a=>alerts.push(`⚠ ${a.name} is negative (${inr(a.balance)})`));
   const runway = D.month.out>0 ? (D.liquid/D.month.out).toFixed(1) : '—';
+  const saved=D.month.in-D.month.out, savedPct=D.month.in?Math.round(100*saved/D.month.in):0;
+  const outTot=D.month.out||0, dailyShare=outTot?Math.round(100*D.month.daily_out/outTot):0;
+  const c=D.construction, cPct=c.budget?Math.round(100*c.spent/c.budget):0;
+  const maxStage=Math.max(1,...c.stages.map(s=>+s.s||0));
+  const topDues=(D.vendors||[]).filter(v=>v.due>0).sort((a,b)=>b.due-a.due).slice(0,3);
+  const cash=(D.accounts||[]).filter(a=>a.type==='Cash').reduce((s,a)=>s+(+a.balance||0),0);
+  const insights=[];
+  if(D.month.in>0) insights.push(saved>=0?`You saved ${inr(saved)} this month — ${savedPct}% of money in.`:`You spent ${inr(-saved)} more than money in this month.`);
+  if(c.budget) insights.push(`Construction is at ${cPct}% of budget${c.spent>c.budget?' — over budget!':''}.`);
+  const t3=expStats(0).top; if(t3.length) insights.push(`Biggest daily spend: ${t3[0][0]} ${inr(t3[0][1])} this month.`);
   $('#view-home').innerHTML=`
-  <div class="card"><div class="muted">NET WORTH</div><div class="big">${inr(D.net_worth)}</div>
-    <div>Liquid ${inr(D.liquid)} · Runway ≈ ${runway} months</div></div>
-  ${alerts.length?`<div class="card amber">${alerts.join('<br>')}</div>`:''}
-  <div class="card"><b>This Month</b>
+  <div class="hero"><div class="muted">${NW_MODE==='total'?'TOTAL NET WORTH':'LIQUID NET WORTH'}</div>
+    <div class="big">${inr(NW_MODE==='total'?D.net_worth:D.liquid)}</div>
+    <div class="chips"><button class="chip ${NW_MODE==='total'?'on':''}" onclick="NW_MODE='total';renderHome()">Total</button>
+    <button class="chip ${NW_MODE==='liquid'?'on':''}" onclick="NW_MODE='liquid';renderHome()">Liquid</button></div>
+    <div>Liquid ${inr(D.liquid)} · Total ${inr(D.net_worth)} · Runway ≈ ${runway} months</div></div>
+  ${alerts.length?`<div class="card amber"><b>Needs attention</b><br>${alerts.join('<br>')}</div>`:''}
+  <div class="card"><b>💸 This Month — Money Flow</b>
     <div class="row"><span>Money In</span><b class="green">${inr(D.month.in)}</b></div>
-    <div class="row"><span>Daily Expenses</span><b>${inr(D.month.daily_out)}</b></div>
-    <div class="row"><span>Construction Paid</span><b>${inr(D.month.construction_paid)}</b></div>
-    <div class="row"><span>Saved</span><b>${inr(D.month.in-D.month.out)}</b></div></div>
+    <div class="row"><span>Money Out</span><b class="red">${inr(D.month.out)}</b></div>
+    <div class="row"><span>Saved</span><b class="${saved>=0?'green':'red'}">${inr(saved)} (${savedPct}%)</b></div>
+    <span class="muted">Where the money out went</span>
+    <div class="seg"><i style="width:${dailyShare}%;background:#16a34a"></i><i style="width:${100-dailyShare}%;background:#d97706"></i></div>
+    <div class="row"><span>🟢 Daily expenses</span><span>${inr(D.month.daily_out)} · ${dailyShare}%</span></div>
+    <div class="row"><span>🟠 Construction paid</span><span>${inr(D.month.construction_paid)} · ${100-dailyShare}%</span></div>
+    ${insights.map(i=>`<div class="insight">${i}</div>`).join('')}</div>
   <div class="card"><b>🏗️ Construction</b>
-    <div class="row"><span>Spent / Budget</span><b>${inr(D.construction.spent)} / ${inr(D.construction.budget)}</b></div>
-    <div class="bar"><i style="width:${D.construction.budget?Math.min(100,100*D.construction.spent/D.construction.budget):0}%"></i></div>
-    <div class="row"><span>Cost per sq ft</span><b>${full(D.construction.per_sqft)}</b></div>
-    ${D.construction.stages.map(s=>`<div class="row"><span>${s.stage||'Other'}</span><span>${inr(s.s)}</span></div>`).join('')}
-    <div class="row"><span>Vendor Due</span><b class="red">${inr(D.vendor_due)}</b></div></div>
-  <div class="card"><b>🏦 Bank</b><div class="row"><span>Spendable total</span><b>${inr(D.bank_total)}</b></div>
-    ${D.accounts.map(a=>`<div class="row"><span>${a.name} (${a.type})</span><span>${inr(a.balance)}</span></div>`).join('')}
-    <div class="row"><span>FD/RD</span><span>${inr(D.fd_total)}</span></div>
-    <div class="row"><span>Credit Card Due</span><span class="red">${inr(D.card_due)}</span></div></div>
+    <div class="grid"><div class="stat"><span class="muted">Spent</span><b>${inr(c.spent)}</b></div>
+    <div class="stat"><span class="muted">Remaining</span><b>${inr((c.budget||0)-c.spent)}</b></div>
+    <div class="stat"><span class="muted">Budget</span><b>${inr(c.budget)}</b></div>
+    <div class="stat"><span class="muted">Cost / sq ft</span><b>${full(c.per_sqft)}</b></div></div>
+    <div class="bar" style="margin-top:8px"><i style="width:${Math.min(100,cPct)}%;${cPct>100?'background:#dc2626':''}"></i></div>
+    <div class="row"><span>Progress</span><b>${cPct}%</b></div>
+    ${c.stages.map(s=>`<div class="row"><span>${s.stage||'Other'}</span><span>${inr(s.s)}</span></div><div class="bar"><i style="width:${Math.round(100*(+s.s||0)/maxStage)}%"></i></div>`).join('')}
+    ${topDues.length?`<div style="margin-top:6px"><span class="muted">Top vendor dues</span>${topDues.map(v=>`<div class="row"><span>${v.name}</span><b class="red">${inr(v.due)}</b></div>`).join('')}</div>`:''}</div>
+  <div class="card" id="dailyCard">${dailyCardHTML()}</div>
+  <div class="card"><b>🏦 Bank & Cash</b>
+    <div class="grid"><div class="stat"><span class="muted">Spendable</span><b>${inr(D.bank_total)}</b></div>
+    <div class="stat"><span class="muted">Cash</span><b>${inr(cash)}</b></div>
+    <div class="stat"><span class="muted">FD / RD</span><b>${inr(D.fd_total)}</b></div>
+    <div class="stat"><span class="muted">Card due</span><b class="red">${inr(D.card_due)}</b></div></div>
+    ${(D.accounts||[]).map(a=>`<div class="row"><span>${a.name} (${a.type})</span><span>${inr(a.balance)}</span></div>`).join('')}</div>
   <div class="card"><b>📈 Investments</b>
-    <div class="row"><span>Value / Invested</span><b>${inr(D.inv_value)} / ${inr(D.inv_invested)}</b></div>
-    <div class="row"><span>Gain</span><b class="${D.inv_gain>=0?'green':'red'}">${inr(D.inv_gain)}</b></div></div>
+    <div class="grid"><div class="stat"><span class="muted">Value</span><b>${inr(D.inv_value)}</b></div>
+    <div class="stat"><span class="muted">Invested</span><b>${inr(D.inv_invested)}</b></div>
+    <div class="stat"><span class="muted">Gain</span><b class="${D.inv_gain>=0?'green':'red'}">${inr(D.inv_gain)}${D.inv_invested?` (${Math.round(100*D.inv_gain/D.inv_invested)}%)`:''}</b></div></div>
+    ${(D.investments||[]).map(i=>`<div class="row"><span>${i.name} (${i.type})</span><span>${inr(i.current_value)}</span></div><div class="bar"><i style="width:${D.inv_value?Math.round(100*(+i.current_value||0)/D.inv_value):0}%"></i></div>`).join('')}</div>
   <div class="card"><b>🏠 Assets · Loans · Udhaar</b>
     <div class="row"><span>Assets</span><span>${inr(D.assets_total)}</span></div>
-    <div class="row"><span>Loans</span><span>${inr(D.loans_total)}</span></div>
+    <div class="row"><span>Loans outstanding</span><span>${inr(D.loans_total)}</span></div>
     <div class="row"><span>Udhaar to receive</span><span>${inr(D.to_receive)}</span></div></div>`;
 }
 function entryRow(e){
