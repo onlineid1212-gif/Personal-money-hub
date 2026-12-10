@@ -416,9 +416,12 @@ CAT_DEFAULTS = {
                      "Electrical", "Plumbing", "Tiles & Flooring", "Paint",
                      "Woodwork", "Contractor Fees", "Other"],
     "income": ["Salary", "Business", "Interest", "Rent", "Refund", "Other"],
+    "material": ["Steel", "Cement", "Bricks", "Sand", "Aggregate", "Concrete",
+                 "Wood", "Electrical", "Plumbing", "Paint", "Flooring",
+                 "Hardware", "Services", "Other"],
 }
 CAT_KEYS = {"daily": "cats_daily", "construction": "cats_construction",
-            "income": "cats_income"}
+            "income": "cats_income", "material": "cats_material"}
 
 
 def get_categories(scope):
@@ -436,6 +439,9 @@ def get_categories(scope):
         used = rows("SELECT DISTINCT category FROM entries WHERE kind='expense'")
     elif scope == "income":
         used = rows("SELECT DISTINCT category FROM entries WHERE kind='money_in'")
+    elif scope == "material":
+        used = rows("SELECT DISTINCT material AS category FROM purchases "
+                    "WHERE material IS NOT NULL AND material != ''")
     else:
         used = rows("SELECT DISTINCT type AS category FROM vendors")
     for r in used:
@@ -495,6 +501,8 @@ def categories_rename():
         db().execute("UPDATE budgets SET category=? WHERE category=? AND scope='daily'", (new, old))
     elif scope == "income":
         db().execute("UPDATE entries SET category=? WHERE category=? AND kind='money_in'", (new, old))
+    elif scope == "material":
+        db().execute("UPDATE purchases SET material=? WHERE material=?", (new, old))
     else:
         db().execute("UPDATE vendors SET type=? WHERE type=?", (new, old))
         db().execute("UPDATE budgets SET category=? WHERE category=? AND scope='construction'", (new, old))
