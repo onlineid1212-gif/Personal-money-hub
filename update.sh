@@ -1,1 +1,27 @@
-IyEvdXNyL2Jpbi9lbnYgYmFzaAojIFVwZGF0ZSBQZXJzb25hbCBNb25leSBIdWIgb24gWmltYU9TOiBwdWxsIG5ldyBpbWFnZSwgcmVzdGFydCwgaGVhbHRoLWNoZWNrLgpzZXQgLWUKY2QgIiQoZGlybmFtZSAiJDAiKSIKClBPUlQ9IiR7UE9SVDotODA4MH0iCiMgUGljayB1cCBQT1JUIGZyb20gLmVudiBpZiBwcmVzZW50CmlmIFsgLWYgLmVudiBdOyB0aGVuCiAgUD0kKGdyZXAgLUUgJ15QT1JUPScgLmVudiB8IGN1dCAtZD0gLWYyIHx8IHRydWUpCiAgWyAtbiAiJFAiIF0gJiYgUE9SVD0iJFAiCmZpCgplY2hvICJQdWxsaW5nIGxhdGVzdCBpbWFnZS4uLiIKZG9ja2VyIGNvbXBvc2UgcHVsbAplY2hvICJSZXN0YXJ0aW5nLi4uIgpkb2NrZXIgY29tcG9zZSB1cCAtZAoKZWNobyAiV2FpdGluZyBmb3IgaGVhbHRoIGNoZWNrLi4uIgpmb3IgaSBpbiAkKHNlcSAxIDMwKTsgZG8KICBpZiBjdXJsIC1zZiAiaHR0cDovL2xvY2FsaG9zdDoke1BPUlR9L2hlYWx0aCIgPi9kZXYvbnVsbCAyPiYxOyB0aGVuCiAgICBlY2hvICLinIUgUGVyc29uYWwgTW9uZXkgSHViIGlzIHVwOiBodHRwOi8vPHppbWEtaXA+OiR7UE9SVH0iCiAgICBleGl0IDAKICBmaQogIHNsZWVwIDIKZG9uZQplY2hvICLinYwgQXBwIGRpZCBub3QgYmVjb21lIGhlYWx0aHkuIENoZWNrIGxvZ3M6IGRvY2tlciBjb21wb3NlIGxvZ3MgLWYiCmV4aXQgMQo=
+#!/usr/bin/env bash
+# Update Personal Money Hub on ZimaOS: pull new image, restart, health-check.
+set -e
+cd "$(dirname "$0")"
+
+PORT="${PORT:-8080}"
+# Pick up PORT from .env if present
+if [ -f .env ]; then
+  P=$(grep -E '^PORT=' .env | cut -d= -f2 || true)
+  [ -n "$P" ] && PORT="$P"
+fi
+
+echo "Pulling latest image..."
+docker compose pull
+echo "Restarting..."
+docker compose up -d
+
+echo "Waiting for health check..."
+for i in $(seq 1 30); do
+  if curl -sf "http://localhost:${PORT}/health" >/dev/null 2>&1; then
+    echo "✅ Personal Money Hub is up: http://<zima-ip>:${PORT}"
+    exit 0
+  fi
+  sleep 2
+done
+echo "❌ App did not become healthy. Check logs: docker compose logs -f"
+exit 1
