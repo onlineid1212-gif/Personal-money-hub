@@ -374,6 +374,100 @@ def budgets():
     return jsonify(rows("SELECT * FROM budgets ORDER BY scope, category"))
 
 
+# ---------------------------------------------------------------- categories
+CAT_DEFAULTS = {
+    "daily": ["Food", "Fuel", "Transport", "Shopping", "Bills", "Bills/EMI",
+              "Health", "Small Hardware", "Tools", "Site Misc", "Other"],
+    "construction": ["Cement", "Steel", "Sand & Bricks", "Hardware", "Labour",
+                     "Electrical", "Plumbing", "Tiles & Flooring", "Paint",
+                     "Woodwork", "Contractor Fees", "Other"],
+    "income": ["Salary", "Business", "Interest", "Rent", "Refund", "Other"],
+}
+CAT_KEYS = {"daily": "cats_daily", "construction": "cats_construction",
+            "income": "cats_income"}
+
+
+def get_categories(scope):
+    row = one("SELECT value FROM settings WHERE key=?", (CAT_KEYS[scope],))
+    if row:
+        try:
+            cats = json.loads(row["value"])
+            if isinstance(cats, list) and cats:
+                return [str(c) for c in cats]
+        except (ValueError, TypeError):
+            pass
+    cats = list(CAT_DEFAULTS[scope])
+    # first run: keep any category already used in data so nothing vanishes
+    if scope == "daily":
+        used = rows("SELECT DISTINCT category FROM entries WHERE kind='expense'")
+    elif scope == "income":
+        used = rows("SELECT DISTINCT category FROM entries WHERE kind='money_in'")
+    else:
+        used = rows("SELECT DISTINCT type AS category FROM vendors")
+    for r in used:
+        if r["category"] and r["category"] not in cats:
+            cats.append(r["category"])
+    return cats
+
+
+def save_categories(scope, cats):
+    clean, seen = [], set()
+    for c in cats or []:
+        c = str(c).strip()
+        if c and c.lower() not in seen:
+            seen.add(c.lower())
+            clean.append(c)
+    if not clean:
+        return None
+    db().execute("INSERT INTO settings(key,value) VALUES(?,?) "
+                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                 (CAT_KEYS[scope], json.dumps(clean)))
+    db().commit()
+    return clean
+
+
+@app.route("/api/categories", methods=["GET", "POST"])
+@login_required
+def categories():
+    if request.method == "POST":
+        d = request.json or {}
+        scope = d.get("scope")
+        if scope not in CAT_KEYS:
+            return jsonify({"error": "bad scope"}), 400
+        saved = save_categories(scope, d.get("categories"))
+        if saved is None:
+            return jsonify({"error": "empty list"}), 400
+        return jsonify({"scope": scope, "categories": saved})
+    return jsonify({s: get_categories(s) for s in CAT_KEYS})
+
+
+@app.post("/api/categories/rename")
+@login_required
+def categories_rename():
+    d = request.json or {}
+    scope, old, new = d.get("scope"), (d.get("old") or "").strip(), (d.get("new") or "").strip()
+    if scope not in CAT_KEYS or not old or not new:
+        return jsonify({"error": "scope, old and new required"}), 400
+    cats = get_categories(scope)
+    if old not in cats:
+        return jsonify({"error": "category not found"}), 404
+    if new != old and new.lower() in [c.lower() for c in cats]:
+        return jsonify({"error": "a category with that name already exists"}), 400
+    cats = [new if c == old else c for c in cats]
+    save_categories(scope, cats)
+    if scope == "daily":
+        db().execute("UPDATE entries SET category=? WHERE category=? AND kind='expense'", (new, old))
+        db().execute("UPDATE recurring SET category=? WHERE category=?", (new, old))
+        db().execute("UPDATE budgets SET category=? WHERE category=? AND scope='daily'", (new, old))
+    elif scope == "income":
+        db().execute("UPDATE entries SET category=? WHERE category=? AND kind='money_in'", (new, old))
+    else:
+        db().execute("UPDATE vendors SET type=? WHERE type=?", (new, old))
+        db().execute("UPDATE budgets SET category=? WHERE category=? AND scope='construction'", (new, old))
+    db().commit()
+    return jsonify({"scope": scope, "categories": cats})
+
+
 @app.route("/api/settings", methods=["GET", "POST"])
 @login_required
 def settings():
