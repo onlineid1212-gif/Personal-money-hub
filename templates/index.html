@@ -1561,7 +1561,7 @@ async function saveNewVendor(btn){
 }
 let ADD_TYPE='expense', ADD_PRESET={};
 const TITLES={expense:'Daily Expense',money_in:'Money In',transfer:'Transfer (own accounts)',adjustment:'Adjustment',
-  purchase:'Construction Purchase',bill:'Construction Bill (multi-item)',payment:'Construction Payment',
+  purchase:'Construction Purchase',payment:'Construction Payment',
   return:'Construction Return',refund:'Expense Refund',account:'Bank / Cash Account',vendor:'Vendor',
   investment:'Investment',asset:'Asset',loan:'Loan',udhaar:'Udhaar Entry',recurring:'Recurring Item',budget:'Set Budget'};
 const F=()=>({
@@ -1588,19 +1588,11 @@ const F=()=>({
    <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" name="negative" style="width:auto;margin:0"> Negative (reduce balance)</label>`,
  purchase:`<label><span class="lb">Date</span><input name="date" type="date" value="${today()}"></label><label><span class="lb">Vendor</span><select name="vendor_id">${vendorOpts()}</select></label>
    ${newVendorHTML()}
-   <label><span class="lb">Item</span><input name="item" required placeholder="e.g. Sariya 8mm" oninput="const s=this.form.querySelector('select[name=material]');if(s)s.value=guessMaterial(this.value)"></label>
-   <label><span class="lb">Material (for overall usage)</span><select name="material">${catOpts([...new Set(['Other',...MATERIALS])],MATERIALS.includes('Other')?'Other':MATERIALS[0])}</select></label>
-   <label><span class="lb">Qty</span><input name="qty" type="number" step="0.01" required></label>
-   <label><span class="lb">Unit</span><select name="unit">${catOpts([...new Set(['bags',...UNITS])],UNITS.includes('bags')?'bags':UNITS[0])}</select></label>
-   <label><span class="lb">Rate ₹</span><input name="rate" type="number" step="0.01" required></label>
-   <label><span class="lb">Bill No</span><input name="bill_no"></label>
-   <label><span class="lb">Bill photo</span><input type="file" id="photoFile" accept="image/*"></label>`,
- bill:`<label><span class="lb">Date</span><input name="date" type="date" value="${today()}"></label><label><span class="lb">Vendor</span><select name="vendor_id">${vendorOpts()}</select></label>
-   ${newVendorHTML()}
    <label><span class="lb">Bill No</span><input name="bill_no" placeholder="Shared by all lines"></label>
    <div id="billLines"></div>
-   <button type="button" class="btn-line" style="width:100%;margin-bottom:10px" onclick="addBillLine()">+ Add line</button>
-   <div style="display:flex;justify-content:space-between;font-size:16px;margin-bottom:12px"><span class="muted" style="font-weight:700">Bill total</span><b id="billTotal">₹0</b></div>`,
+   <button type="button" class="btn-line" style="width:100%;margin-bottom:10px" onclick="addBillLine()">+ Add line (more items in same bill)</button>
+   <div style="display:flex;justify-content:space-between;font-size:16px;margin-bottom:12px"><span class="muted" style="font-weight:700">Bill total</span><b id="billTotal">₹0</b></div>
+   <label><span class="lb">Bill photo</span><input type="file" id="photoFile" accept="image/*"></label>`,
  payment:`<label><span class="lb">Date</span><input name="date" type="date" value="${today()}"></label><label><span class="lb">Vendor</span><select name="vendor_id">${vendorOpts()}</select></label>
    ${newVendorHTML()}
    <label><span class="lb">Amount ₹</span><input name="amount" type="number" step="0.01" required></label>
@@ -1718,8 +1710,7 @@ function openChooser(){
   $('#dlgBody').innerHTML=
     chooserRow('Daily Expense','Day-to-day spend, deducts account',"openForm('expense')")+
     chooserRow('Money In','Salary, interest, any money in',"openForm('money_in')")+
-    chooserRow('Construction Purchase','Bill from vendor, adds to due',"openForm('purchase')")+
-    chooserRow('Construction Bill (multi-item)','Many items, one bill — steel sizes etc.',"openForm('bill')")+
+    chooserRow('Construction Purchase','One or many items, one bill — adds to due',"openForm('purchase')")+
     chooserRow('Construction Payment','Pay vendor, deducts account',"openForm('payment')")+
     chooserRow('Construction Return','Returned items — due reduces, refund optional',"openForm('return')")+
     chooserRow('Expense Refund','Money back on a daily expense',"openForm('refund')")+
@@ -1745,7 +1736,7 @@ function openForm(type,preset){
   $('#dlgBody').innerHTML=`<button class="back" onclick="openChooser()">‹ All types</button>
     <form id="addForm" method="dialog">${F()[type]}<button class="btn" type="submit" style="width:100%">Save</button></form>`;
   $('#addForm').onsubmit=ev=>{ev.preventDefault();saveAdd(ADD_TYPE);};
-  if(type==='bill'){addBillLine();addBillLine();}
+  if(type==='purchase'){addBillLine();}
   const form=$('#addForm');
   for(const [k,v] of Object.entries(ADD_PRESET)){
     if(v===undefined||v===null||v==='')continue;
@@ -1762,7 +1753,7 @@ async function uploadPhoto(){
   const r=await fetch('/api/upload',{method:'POST',body:fd}); const j=await r.json(); return j.photo;
 }
 async function saveAdd(t){
-  if(t==='bill'){
+  if(t==='purchase'){
     const head=Object.fromEntries(new FormData($('#addForm')).entries());
     if(!head.vendor_id){alert('Pick a vendor first (or add a new one).');return;}
     const lines=[];
@@ -1779,7 +1770,9 @@ async function saveAdd(t){
     });
     if(bad){alert('Every filled line needs item, qty and rate. Fix or clear the incomplete line.');return;}
     if(!lines.length){alert('Add at least one item line with item, qty and rate.');return;}
-    for(const l of lines)await api('/api/purchases',{method:'POST',body:JSON.stringify(l)});
+    const photo=await uploadPhoto();
+    for(const l of lines){if(photo)l.photo=photo;
+      await api('/api/purchases',{method:'POST',body:JSON.stringify(l)});}
     addDlg.close(); load(); return;
   }
   const data=Object.fromEntries(new FormData($('#addForm')).entries());
