@@ -5,13 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b3b39">
 <link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Money Hub">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&display=swap" rel="stylesheet">
 <title>Personal Money Hub</title>
 <style>
   :root{--bg:#f4f6f5;--surface:#ffffff;--surface-alt:#eef3f1;--text:#14201e;--dim:#5c6b68;
     --border:#dce5e2;--accent:#0b3b39;--on-accent:#ffffff;--gain:#15803d;--due:#c2410c;--warn:#d97706;
-    --radius:14px;color-scheme:light dark}
+    --radius:18px;color-scheme:light dark}
   @media (prefers-color-scheme: dark){
     :root{--bg:#0c1211;--surface:#16201e;--surface-alt:#1d2a27;--text:#edf3f1;--dim:#9db0ab;
       --border:#2a3a36;--accent:#2dd4bf;--on-accent:#042f2e;--gain:#4ade80;--due:#fb923c;--warn:#fbbf24}}
@@ -21,7 +27,7 @@
   main{max-width:1024px;margin:0 auto;padding:16px}
   h1{font-size:20px;font-weight:800;margin:0}
   .vhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:16px}
-  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:16px;box-shadow:0 2px 10px rgba(11,59,57,.06)}
   .ctitle{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--dim);
     display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
   .ctitle .act{font-size:12px;font-weight:700;color:var(--accent);background:none;border:none;cursor:pointer;
@@ -35,7 +41,7 @@
   .srow{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:none;
     padding:5px 0;cursor:pointer;font:inherit;text-align:left;color:var(--text)}
   .srow .sl{font-size:14px;color:var(--dim)} .srow .sv{font-size:14px;font-weight:700}
-  .bar{height:8px;background:var(--surface-alt);border-radius:99px;overflow:hidden}
+  .bar{height:10px;background:var(--surface-alt);border-radius:99px;overflow:hidden}
   .bar>i{display:block;height:100%;background:var(--accent);border-radius:99px}
   .bar>i.gain{background:var(--gain)} .bar>i.due{background:var(--due)} .bar>i.warn{background:var(--warn)}
   nav{position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--border);z-index:5}
@@ -44,6 +50,8 @@
     color:var(--dim);font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:2px}
   nav button .ic{font-size:20px;line-height:1}
   nav button.on{color:var(--accent)}
+  nav button .ic{padding:2px 16px;border-radius:999px}
+  nav button.on .ic{background:var(--surface-alt)}
   nav button.addbtn{width:56px;height:56px;border-radius:50%;background:var(--accent);color:var(--on-accent);
     font-size:30px;font-weight:400;margin:-22px auto 6px;box-shadow:0 4px 14px #0003;align-items:center;justify-content:center;padding:0}
   button.btn{background:var(--accent);color:var(--on-accent);border:none;border-radius:12px;padding:10px 14px;
@@ -109,6 +117,36 @@
   .expbtn{display:flex;width:100%;align-items:center;gap:8px;background:var(--surface-alt);color:var(--text);
     border:none;border-radius:12px;padding:12px 14px;font-weight:700;font-size:14px;cursor:pointer;
     font-family:inherit;text-decoration:none;margin-bottom:8px}
+  .hero{background:linear-gradient(140deg,#0b3b39 0%,#0e4f4a 55%,#12736a 100%);color:#fff;border:none;
+    border-radius:22px;padding:20px;margin-bottom:16px;box-shadow:0 10px 28px rgba(11,59,57,.28)}
+  .hero .lab{color:#bfe3dd}
+  .hero-num2{font-size:40px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+  .hero .chip{background:rgba(255,255,255,.14);color:#dff2ee}
+  .hero .chip.on{background:#fff;color:#0b3b39}
+  .hero .seg{background:rgba(255,255,255,.14)}
+  .hero .seg button{color:#dff2ee}
+  .hero .seg button.on{background:#fff;color:#0b3b39}
+  .hero .bar{background:rgba(255,255,255,.18)}
+  .hero .bar>i.in{background:#4ade80}.hero .bar>i.out{background:#fff}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+  .tile{background:rgba(255,255,255,.12);border:none;border-radius:14px;padding:10px 8px;color:#fff;
+    cursor:pointer;font-family:inherit;text-align:left}
+  .tile .tl{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#bfe3dd}
+  .tile .tv{display:block;font-size:16px;font-weight:800;margin-top:2px}
+  .savedpill{display:inline-flex;background:rgba(74,222,128,.2);color:#bbf7d0;border-radius:999px;
+    padding:5px 12px;font-size:12px;font-weight:700}
+  .savedpill.neg{background:rgba(251,146,60,.22);color:#fed7aa}
+  .qchips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin-bottom:6px;scrollbar-width:none}
+  .qchips::-webkit-scrollbar{display:none}
+  .qchip{flex:0 0 auto;border:1px solid var(--border);background:var(--surface);color:var(--text);
+    border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;
+    box-shadow:0 2px 8px rgba(11,59,57,.06)}
+  .qchip span{color:var(--dim);font-weight:600}
+  .backupbar{display:flex;gap:10px;align-items:center;background:#f59e0b1f;border:1px solid #f59e0b55;
+    border-radius:var(--radius);padding:12px 14px;margin-bottom:16px;font-size:14px}
+  .bill-line{border:1px dashed var(--border);border-radius:14px;padding:12px;margin-bottom:10px}
+  .bill-line .bl-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+  .bill-line input,.bill-line select{margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -139,6 +177,8 @@
   <section id="view-recurring" class="hidden"></section>
   <section id="view-search" class="hidden"></section>
   <section id="view-reports" class="hidden"></section>
+  <section id="view-hvendor" class="hidden"></section>
+  <section id="view-summary" class="hidden"></section>
 </main>
 
 <nav id="nav" class="hidden">
@@ -217,14 +257,14 @@ async function load(){
   $('#app').classList.remove('hidden');$('#nav').classList.remove('hidden');
   renderHome(); renderExpenses(); renderConstruction(); renderMore(); renderBank();
   renderInvestments(); renderAssets(); renderLoans(); renderUdhaar(); renderRecurring();
-  renderSearch(); renderReports(); renderVendor(); renderAccount(); renderVendors(); renderCategories(); renderMaterials();
+  renderSearch(); renderReports(); renderVendor(); renderAccount(); renderVendors(); renderCategories(); renderMaterials(); renderHVendor(); renderSummary();
   show(CUR);
 }
 
 /* ---------- view switching ---------- */
-const VIEWS=['home','expenses','construction','vendor','vendors','categories','materials','more','bank','account','investments','assets','loans','udhaar','recurring','search','reports'];
+const VIEWS=['home','expenses','construction','vendor','vendors','categories','materials','more','bank','account','investments','assets','loans','udhaar','recurring','search','reports','hvendor','summary'];
 const NAVMAP={home:'home',expenses:'expenses',construction:'construction',vendor:'construction',vendors:'construction',materials:'construction',more:'more',
-  bank:'more',account:'more',investments:'more',assets:'more',loans:'more',udhaar:'more',recurring:'more',search:'more',reports:'more',categories:'more'};
+  bank:'more',account:'more',investments:'more',assets:'more',loans:'more',udhaar:'more',recurring:'more',search:'more',reports:'more',categories:'more',hvendor:'expenses',summary:'more'};
 let CUR='home';
 function show(v){CUR=v;VIEWS.forEach(x=>$('#view-'+x).classList.toggle('hidden',x!==v));
   document.querySelectorAll('nav button[data-nav]').forEach(b=>b.classList.toggle('on',b.dataset.nav===NAVMAP[v]));
@@ -276,7 +316,7 @@ function totalsAt(cutoff){
     else if(e.kind==='settle')householdDue-=+e.amount||0;}
   const liquid=spendable+inv+receivable-(purchased-paid)-householdDue-D.loans_total-cardDue-payable;
   return{spendable,fd,cardDue,inv,invInvested:D.inv_invested,receivable,payable,
-    vendorDue:purchased-paid,purchased,paid,loans:D.loans_total,assets:D.assets_total,
+    vendorDue:purchased-paid,householdDue,purchased,paid,loans:D.loans_total,assets:D.assets_total,
     liquid,net:liquid+fd+D.assets_total};
 }
 function moneyFlow(r){
@@ -415,7 +455,9 @@ function emptyHTML(text,btnLabel,onclick){
 let PERIOD='month', NWL=false;
 function buildAlerts(T){
   const alerts=[], mk=mkOf(today());
-  if(T.vendorDue>0)alerts.push({text:`Vendor due ${fmtC(T.vendorDue)}`,view:'construction'});
+  if(T.vendorDue>0)alerts.push({text:`Construction vendor due ${fmtC(T.vendorDue)}`,view:'construction'});
+  const hDue=householdDueTotal();
+  if(hDue>0)alerts.push({text:`Household vendor due ${fmtC(hDue)}`,view:'expenses'});
   for(const a of D.accounts){
     if((a.type==='FD'||a.type==='RD')&&a.maturity_date){
       const d=daysUntil(a.maturity_date);
@@ -442,6 +484,58 @@ function homeInsight(flow,range,T){
   if(flow.income>0&&flow.saved>0)return `You saved ${Math.round(100*flow.saved/flow.income)}% of money in (${range.label}).`;
   if(T.vendorDue>0)return `Vendor dues of ${fmt(T.vendorDue)} are pending payment.`;
   return '';
+}
+const householdDueTotal=()=>(D&&D.household_vendors||[]).filter(h=>h.due>0).reduce((s,h)=>s+h.due,0);
+/* quick-add chips */
+let QUICK=[];
+function quickChipsHTML(){
+  const exps=ENTRIES.filter(e=>e.kind==='expense')
+    .slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.id-a.id);
+  if(!exps.length)return '';
+  const groups={};
+  for(const e of exps){
+    const key=((e.description||e.category||'Expense').trim().toLowerCase())+'|'+(e.category||'');
+    const g=groups[key]||(groups[key]={count:0,last:e});
+    g.count++;
+  }
+  const freq=Object.values(groups).filter(g=>g.count>=2)
+    .sort((a,b)=>b.count-a.count||(a.last.date<b.last.date?1:-1)).slice(0,5).map(g=>g.last);
+  QUICK=freq;
+  const last=exps[0];
+  const presetOf=e=>({description:e.description||'',category:e.category||'Other',amount:e.amount,
+    vendor:e.vendor||'',account_id:e.account_id||'',mode:e.mode||'UPI',credit:e.credit?1:0});
+  const chip=(e,label,idx)=>`<button class="qchip" onclick="openForm('expense',QUICK_PRESETS[${idx}])">${label} <span>${fmt(e.amount)}</span></button>`;
+  window.QUICK_PRESETS=[presetOf(last),...freq.map(presetOf)];
+  return `<div class="qchips">
+    ${chip(last,'↻ Repeat · '+(last.description||last.category||'Expense'),0)}
+    ${freq.map((e,i)=>chip(e,(e.description||e.category||'Expense'),i+1)).join('')}
+  </div>`;
+}
+/* backup reminder */
+function backupBannerHTML(){
+  const hasData=(D.accounts||[]).length>0||ENTRIES.length>0||PURCHASES.length>0;
+  if(!hasData)return '';
+  const last=SETTINGS.last_backup, snooze=SETTINGS.backup_snooze_until;
+  if(snooze&&snooze>=today())return '';
+  if(last&&daysUntil(last)>=-30)return '';
+  return `<div class="backupbar"><span style="flex:1">💾 <b>Backup due.</b> ${last?'Last backup '+dateLabel(last)+'.':'No backup taken yet.'} Your data lives only on this server.</span>
+    <button class="btn sm" onclick="downloadBackup()">Download</button>
+    <button class="ghost" onclick="snoozeBackup()" aria-label="Remind me later">✕</button></div>`;
+}
+async function markBackup(){
+  SETTINGS.last_backup=today();
+  try{await api('/api/settings',{method:'POST',body:JSON.stringify({last_backup:today()})});}catch(e){}
+}
+function downloadBackup(){
+  const a=document.createElement('a');a.href='/api/backup.json';a.download='money-hub-backup.json';
+  document.body.appendChild(a);a.click();a.remove();
+  markBackup().then(()=>renderHome());
+}
+async function snoozeBackup(){
+  const d=new Date(today()+'T00:00:00');d.setDate(d.getDate()+7);
+  SETTINGS.backup_snooze_until=fmtDate(d);
+  try{await api('/api/settings',{method:'POST',body:JSON.stringify({backup_snooze_until:SETTINGS.backup_snooze_until})});}catch(e){}
+  renderHome();
 }
 function renderHome(){
   const T=totalsAt(null), range=periodRange(PERIOD), flow=moneyFlow(range);
@@ -481,34 +575,42 @@ function renderHome(){
       <button class="sbtn" onclick="show('reports')">Construction budget &amp; area</button>
       <button class="sbtn" style="background:none;opacity:.85" onclick="skipSetup()">Skip for now</button>
     </div></div>`:''}
-  <div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-    <div><div class="lab">${NWL?'Liquid net worth':'Net worth'}</div>
-      <div class="hero-num" style="margin-top:4px">${fmtC(NWL?T.liquid:T.net)}</div>
-      <div style="margin-top:4px;font-size:14px;font-weight:600" class="${mc>=0?'green':'red'}">${mc>=0?'↗':'↘'} ${fmtC(Math.abs(mc))} this month</div></div>
-    <div class="seg"><button class="${!NWL?'on':''}" onclick="NWL=false;renderHome()">Total</button>
-    <button class="${NWL?'on':''}" onclick="NWL=true;renderHome()">Liquid</button></div></div>
-    <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:6px">
-      ${srow('Liquid (bank + investments − dues/loans)',fmtC(T.liquid))}
-      ${srow('FD / RD + Assets',fmtC(T.fd+T.assets))}
-      ${runway!=null?srow('Runway at current spend','≈ '+runway.toFixed(1)+' months'):''}
-    </div></div>
-  ${alerts.length?`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">${alerts.map(a=>`<button class="pill" onclick="show('${a.view}')">⚠ ${a.text}</button>`).join('')}</div>`:''}
-  <div class="hgrid">
-  <div class="card"><div class="ctitle"><span>Money flow · ${range.label}</span>
-    <span class="chips">${[['month','This Month'],['lastMonth','Last Month'],['fy','FY'],['all','All']].map(([k,l])=>`<button class="chip ${PERIOD===k?'on':''}" onclick="PERIOD='${k}';renderHome()">${l}</button>`).join('')}</span></div>
-    <div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px">
-      <span class="muted" style="font-weight:600">In</span><b class="green">${fmt(flow.income)}</b></div>
-      <div class="bar"><i class="gain" style="width:${Math.max(flow.income,flow.out)?Math.round(100*flow.income/Math.max(flow.income,flow.out)):0}%"></i></div></div>
-    <div><div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px">
-      <span class="muted" style="font-weight:600">Out</span><b>${fmt(flow.out)}</b></div>
-      <div class="bar"><i class="due" style="width:${Math.max(flow.income,flow.out)?Math.round(100*flow.out/Math.max(flow.income,flow.out)):0}%"></i></div></div>
-    <p style="font-size:14px;font-weight:600;margin:10px 0 4px">Saved ${fmt(flow.saved)}${flow.income>0?` (${Math.round(100*flow.saved/flow.income)}%)`:''}</p>
-    <div style="border-top:1px solid var(--border);padding-top:4px">
-      ${srow('Daily expenses',fmt(flow.daily),'','expenses')}
-      ${srow('Construction paid',fmt(flow.constructionPaid),'','construction')}
-      ${srow('Bills / EMI',fmt(flow.bills),'','expenses')}
+  <div class="hero">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
+      <div class="lab">Overall expense · ${range.label}</div>
+      <span class="chips">${[['month','This Month'],['lastMonth','Last Month'],['fy','FY'],['all','All']].map(([k,l])=>`<button class="chip ${PERIOD===k?'on':''}" onclick="PERIOD='${k}';renderHome()">${l}</button>`).join('')}</span>
     </div>
-    ${insight?`<p class="muted" style="font-size:14px;margin:8px 0 0">${insight}</p>`:''}</div>
+    <div class="hero-num2" style="margin-top:6px">${fmt(flow.out)}</div>
+    <div class="tiles">
+      <button class="tile" onclick="show('expenses')"><span class="tl">Daily / Home</span><span class="tv">${fmt(flow.daily)}</span></button>
+      <button class="tile" onclick="show('expenses')"><span class="tl">Bills / EMI</span><span class="tv">${fmt(flow.bills)}</span></button>
+      <button class="tile" onclick="show('construction')"><span class="tl">Construction paid</span><span class="tv">${fmt(flow.constructionPaid)}</span></button>
+    </div>
+    <div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">
+      <span style="color:#bfe3dd;font-weight:600">Money in</span><b>${fmt(flow.income)}</b></div>
+      <div class="bar"><i class="in" style="width:${Math.max(flow.income,flow.out)?Math.round(100*flow.income/Math.max(flow.income,flow.out)):0}%"></i></div></div>
+    <div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">
+      <span style="color:#bfe3dd;font-weight:600">Money out</span><b>${fmt(flow.out)}</b></div>
+      <div class="bar"><i class="out" style="width:${Math.max(flow.income,flow.out)?Math.round(100*flow.out/Math.max(flow.income,flow.out)):0}%"></i></div></div>
+    <span class="savedpill ${flow.saved<0?'neg':''}">Saved ${fmt(flow.saved)}${flow.income>0?` · ${Math.round(100*flow.saved/flow.income)}% of money in`:''}</span>
+    ${insight?`<p style="font-size:13px;margin:10px 0 0;color:#dff2ee">${insight}</p>`:''}
+    <div style="border-top:1px solid rgba(255,255,255,.2);margin-top:14px;padding-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <div><div class="lab">${NWL?'Liquid net worth':'Net worth'}</div>
+        <div style="font-size:22px;font-weight:800;margin-top:2px">${fmtC(NWL?T.liquid:T.net)}
+        <span style="font-size:13px;font-weight:700;color:${mc>=0?'#4ade80':'#fb923c'}">${mc>=0?'↗':'↘'} ${fmtC(Math.abs(mc))} this month</span></div>
+        <div style="font-size:12px;color:#bfe3dd;margin-top:2px">Liquid ${fmtC(T.liquid)} · FD/RD + Assets ${fmtC(T.fd+T.assets)}${runway!=null?` · Runway ≈ ${runway.toFixed(1)} months`:''}</div></div>
+      <div class="seg"><button class="${!NWL?'on':''}" onclick="NWL=false;renderHome()">Total</button>
+      <button class="${NWL?'on':''}" onclick="NWL=true;renderHome()">Liquid</button></div>
+    </div>
+  </div>
+  ${backupBannerHTML()}
+  ${alerts.length?`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">${alerts.map(a=>`<button class="pill" onclick="show('${a.view}')">⚠ ${a.text}</button>`).join('')}</div>`:''}
+  ${quickChipsHTML()}
+  <div class="hgrid">
+  <div class="card"><div class="ctitle"><span>Daily expenses · ${range.label}</span><button class="act" onclick="show('expenses')">Open</button></div>
+    <div class="big">${fmt(dailyTotal)}</div>
+    <p class="muted" style="font-size:12px;margin:4px 0 0">${PERIOD==='month'&&dailyVsPrev!=null?`${dailyVsPrev>=0?'↑':'↓'} ${Math.abs(dailyVsPrev)}% vs last month · `:''}Today ${fmt(todaySpend)} · Daily avg ${fmt(dailyAvg)}</p>
+    <div style="margin-top:12px">${dailyCats.slice(0,3).map(x=>barRow(x.category,x.total,dailyCats[0]?dailyCats[0].total:1)).join('')||'<p class="muted" style="font-size:14px">No expenses logged in this period.</p>'}</div>${householdDueTotal()>0?`<div style="border-top:1px solid var(--border);margin-top:10px;padding-top:4px">${srow('Vendor dues (on credit)',fmt(householdDueTotal()),'due','expenses')}</div>`:''}</div>
   <div class="card"><div class="ctitle"><span>${projectName}</span><button class="act" onclick="show('construction')">Open</button></div>
     ${cBudget>0?`<div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px">
       <span class="muted">Spent ${fmtC(cSpent)} of ${fmtC(cBudget)}</span><b>${cPct}%</b></div>
@@ -517,10 +619,6 @@ function renderHome(){
     :`<p style="font-size:14px;margin:0">Purchased ${fmt(T.purchased)} · Paid ${fmt(T.paid)}${cArea>0&&cSpent>0?` · ${fmt(Math.round(cSpent/cArea))} per sq ft`:''}</p>`}
     ${topDues.length?`<div style="border-top:1px solid var(--border);padding-top:4px">${topDues.map(v=>srow('Due · '+v.name,fmt(v.due),'due','construction')).join('')}</div>`:''}
     ${D.vendors.length===0?emptyHTML('No vendors yet. Add your cement, steel and labour vendors to track purchases and dues.','Add vendor',"openForm('vendor')"):''}</div>
-  <div class="card"><div class="ctitle"><span>Daily expenses · ${range.label}</span><button class="act" onclick="show('expenses')">Open</button></div>
-    <div class="big">${fmt(dailyTotal)}</div>
-    <p class="muted" style="font-size:12px;margin:4px 0 0">${PERIOD==='month'&&dailyVsPrev!=null?`${dailyVsPrev>=0?'↑':'↓'} ${Math.abs(dailyVsPrev)}% vs last month · `:''}Today ${fmt(todaySpend)} · Daily avg ${fmt(dailyAvg)}</p>
-    <div style="margin-top:12px">${dailyCats.slice(0,3).map(x=>barRow(x.category,x.total,dailyCats[0]?dailyCats[0].total:1)).join('')||'<p class="muted" style="font-size:14px">No expenses logged in this period.</p>'}</div></div>
   <div class="card"><div class="ctitle"><span>Bank &amp; cash</span><button class="act" onclick="show('bank')">Open</button></div>
     <div class="big">${fmt(T.spendable)}</div>
     <div style="margin-top:6px">
@@ -539,7 +637,8 @@ function renderHome(){
     ${srow('Loans outstanding',fmt(T.loans),T.loans>0?'due':'','loans')}
     ${srow('Udhaar to receive',fmt(T.receivable),T.receivable>0?'gain':'','udhaar')}
     ${srow('Udhaar to pay',fmt(T.payable),T.payable>0?'due':'','udhaar')}
-    ${srow('Vendor dues',fmt(T.vendorDue),T.vendorDue>0?'due':'','construction')}</div>
+    ${srow('Construction vendor dues',fmt(T.vendorDue),T.vendorDue>0?'due':'','construction')}
+    ${srow('Household vendor dues',fmt(householdDueTotal()),householdDueTotal()>0?'due':'','expenses')}</div>
   </div>
   ${recent.length?`<div class="card" style="margin-top:16px"><div class="ctitle"><span>Recent entries</span></div>${recent.map(rowHTML).join('')}</div>`:''}`;
 }
@@ -586,8 +685,8 @@ function renderExpenses(){
   </div>
   ${(()=>{const hv=(D.household_vendors||[]).filter(h=>h.due!==0);
     return hv.length?`<div class="card"><div class="ctitle"><span>Vendor dues (on credit)</span><span>${fmt(hv.reduce((s,h)=>s+h.due,0))}</span></div>
-    ${hv.map(h=>`<div class="erow"><span class="emain"><span class="etitle">${h.vendor}</span>
-      <span class="esub">${h.due>0?`Due since ${h.oldest?dateLabel(h.oldest):'—'} · taken ${fmt(h.credit_total)} · settled ${fmt(h.settled)}`:`Advance ${fmt(-h.due)} · taken ${fmt(h.credit_total)} · settled ${fmt(h.settled)}`}</span></span>
+    ${hv.map(h=>`<div class="erow"><button class="emain" style="background:none;border:none;text-align:left;cursor:pointer;font:inherit;padding:0" onclick="showHVendor('${h.vendor.replace(/'/g,"\'")}')"><span class="etitle">${h.vendor}</span>
+      <span class="esub">${h.due>0?`Due since ${h.oldest?dateLabel(h.oldest):'—'} · taken ${fmt(h.credit_total)} · settled ${fmt(h.settled)}`:`Advance ${fmt(-h.due)} · taken ${fmt(h.credit_total)} · settled ${fmt(h.settled)}`} · tap for statement</span></button>
       <span class="eamt ${h.due>0?'red':'green'}">${h.due>0?fmt(h.due):'Adv '+fmt(-h.due)}</span>
       ${h.due>0?`<button class="act" onclick="openSettle('${h.vendor.replace(/'/g,"\\'")}',${h.due})">Settle</button>`:''}</div>`).join('')}
     <p class="muted" style="font-size:12px;margin:8px 0 0">Credit purchases add to the due without touching bank/cash. Settling deducts the account you pay from.</p></div>`:'';})()}
@@ -625,6 +724,116 @@ function openSettle(vendor,due){
       account_id:+data.account_id||null,mode:data.mode})});
     addDlg.close(); load();};
   openDlg();
+}
+
+/* ================= HOUSEHOLD VENDOR STATEMENT ================= */
+let SEL_HVENDOR='';
+function showHVendor(name){SEL_HVENDOR=name;renderHVendor();show('hvendor');}
+function hVendorRows(name){
+  const items=ENTRIES.filter(e=>e.vendor===name&&((e.kind==='expense'&&e.credit)||e.kind==='settle'))
+    .slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id);
+  let run=0;
+  return items.map(e=>{run+=e.kind==='settle'?-(+e.amount||0):(+e.amount||0);return{obj:e,running:run};});
+}
+function renderHVendor(){
+  const el=$('#view-hvendor'); if(!el)return;
+  if(!SEL_HVENDOR){el.innerHTML='';return;}
+  const rows=hVendorRows(SEL_HVENDOR);
+  const taken=rows.filter(r=>r.obj.kind!=='settle').reduce((s,r)=>s+(+r.obj.amount||0),0);
+  const settled=rows.filter(r=>r.obj.kind==='settle').reduce((s,r)=>s+(+r.obj.amount||0),0);
+  const due=taken-settled;
+  el.innerHTML=`
+  <button class="back" onclick="show('expenses')">← Expenses</button>
+  <div class="card"><h1>${SEL_HVENDOR}</h1>
+    <p class="muted" style="font-size:14px;margin:4px 0 0">Household vendor · on-credit account</p>
+    <div class="grid3" style="margin-top:14px">
+      <div><div class="lab">Taken</div><div style="font-weight:800;margin-top:2px">${fmt(taken)}</div></div>
+      <div><div class="lab">Settled</div><div style="font-weight:800;margin-top:2px" class="green">${fmt(settled)}</div></div>
+      <div><div class="lab">Due</div><div style="font-weight:800;margin-top:2px" class="${due>0?'red':'green'}">${due<0?'Adv '+fmt(-due):fmt(due)}</div></div></div>
+    ${due>0?`<button class="btn" style="width:100%;margin-top:12px" onclick="openSettle('${SEL_HVENDOR.replace(/'/g,"\\'")}',${due})">Settle ${fmt(due)}</button>`:''}
+    <div class="grid2" style="margin-top:8px">
+      <button class="btn-alt" onclick="downloadHVendorStatement('html')">⬇ Statement (print to PDF)</button>
+      <button class="btn-alt" onclick="downloadHVendorStatement('csv')">⬇ Statement (CSV)</button></div></div>
+  <div class="card"><div class="ctitle"><span>Statement</span></div>
+    ${rows.length===0?'<p class="muted" style="font-size:14px;margin:0">No credit purchases or settlements yet.</p>':
+    [...rows].reverse().map(r=>{
+      const e=r.obj;
+      const it={txn:'entry',id:e.id,
+        title:e.kind==='settle'?`Settlement${e.mode?' ('+e.mode+')':''}`:(e.description||e.category||'Credit purchase'),
+        sub:dateLabel(e.date)+(e.kind==='settle'?(aName(e.account_id)?' · '+aName(e.account_id):''):(e.category?' · '+e.category:' · On credit')),
+        amount:Math.abs(+e.amount||0),sign:e.kind==='settle'?-1:0};
+      return rowHTML(it)+`<p class="runbal">Balance due after: ${fmt(r.running)}</p>`;}).join('')}
+  </div>`;
+}
+function downloadHVendorStatement(kind){
+  const name=SEL_HVENDOR; if(!name)return;
+  const rows=hVendorRows(name);
+  const taken=rows.filter(r=>r.obj.kind!=='settle').reduce((s,r)=>s+(+r.obj.amount||0),0);
+  const settled=rows.filter(r=>r.obj.kind==='settle').reduce((s,r)=>s+(+r.obj.amount||0),0);
+  const due=taken-settled;
+  const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  let blob, filename;
+  if(kind==='csv'){
+    const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+    const lines=[['Date','Details','Taken','Settled','Balance due'].join(',')];
+    for(const r of rows){const e=r.obj;
+      lines.push([e.date,q(e.kind==='settle'?'Settlement':(e.description||e.category||'Credit purchase')),
+        e.kind==='settle'?'':(+e.amount||0),e.kind==='settle'?(+e.amount||0):'',r.running].join(','));}
+    lines.push(['',q('Totals'),taken,settled,due].join(','));
+    blob=new Blob([lines.join('\n')],{type:'text/csv'});
+    filename=name.replace(/[^\w-]+/g,'-')+'-statement.csv';
+  }else{
+    const body=rows.map(r=>{const e=r.obj;return e.kind==='settle'
+      ?`<tr><td>${dateLabel(e.date)}</td><td>Settlement${e.mode?' ('+esc(e.mode)+')':''}</td><td></td><td style="text-align:right">${fmt(e.amount)}</td><td style="text-align:right">${fmt(r.running)}</td></tr>`
+      :`<tr><td>${dateLabel(e.date)}</td><td>${esc(e.description||e.category||'Credit purchase')}${e.category?' · '+esc(e.category):''}</td><td style="text-align:right">${fmt(e.amount)}</td><td></td><td style="text-align:right">${fmt(r.running)}</td></tr>`;}).join('');
+    const html=`<!doctype html><html><head><meta charset="utf-8"><title>${esc(name)} statement</title>
+      <style>body{font-family:sans-serif;padding:24px;color:#14201e}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:8px;text-align:left}h1{margin-bottom:4px}</style></head>
+      <body><h1>${esc(name)}</h1><p>Household vendor statement as of ${dateLabel(today())}</p>
+      <p><strong>Taken:</strong> ${fmt(taken)} &nbsp; <strong>Settled:</strong> ${fmt(settled)} &nbsp; <strong>Due:</strong> ${fmt(due)}</p>
+      <table><thead><tr><th>Date</th><th>Details</th><th style="text-align:right">Taken</th><th style="text-align:right">Settled</th><th style="text-align:right">Balance due</th></tr></thead><tbody>${body}</tbody></table>
+      <p style="color:#666;font-size:12px">Open this file in a browser and print / save as PDF to share on WhatsApp.</p></body></html>`;
+    blob=new Blob([html],{type:'text/html'});
+    filename=name.replace(/[^\w-]+/g,'-')+'-statement.html';
+  }
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=filename;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+
+/* ================= MONTHLY SUMMARY ================= */
+let SUM_M=null;
+const monthEndOf=mk=>{const n=shiftMonth(mk,1);const d=new Date(n+'-01T00:00:00');d.setDate(d.getDate()-1);return fmtDate(d);};
+function renderSummary(){
+  const el=$('#view-summary'); if(!el)return;
+  if(SUM_M===null)SUM_M=mkOf(today());
+  const range={start:SUM_M+'-01',end:shiftMonth(SUM_M,1)+'-01'};
+  const flow=moneyFlow(range), cats=catTotals(range);
+  const endT=totalsAt(monthEndOf(SUM_M)), prevT=totalsAt(monthEndOf(shiftMonth(SUM_M,-1)));
+  const duesEnd=endT.vendorDue+endT.householdDue, duesPrev=prevT.vendorDue+prevT.householdDue;
+  const netChange=endT.net-prevT.net, duesChange=duesEnd-duesPrev;
+  const chg=(v,invert)=>`<span class="${(invert?v<=0:v>=0)?'green':'red'}" style="font-size:12px;font-weight:700">${v>=0?'↗':'↘'} ${fmt(Math.abs(v))} vs prev month</span>`;
+  el.innerHTML=`
+  <button class="back" onclick="show('more')">← More</button>
+  <div class="vhead"><h1>Monthly Summary</h1>
+    <input type="month" value="${SUM_M}" style="width:auto;margin:0" onchange="SUM_M=this.value;renderSummary()"></div>
+  <div class="card"><div class="lab">Overall expense · ${monthLabel(SUM_M)}</div>
+    <div class="big" style="margin-top:4px">${fmt(flow.out)}</div>
+    <div style="margin-top:8px">
+    ${srow('Money in',fmt(flow.income),'gain')}
+    ${srow('Daily / home expenses',fmt(flow.daily),'','expenses')}
+    ${srow('Bills / EMI',fmt(flow.bills),'','expenses')}
+    ${srow('Construction paid',fmt(flow.constructionPaid),'','construction')}
+    ${srow('Saved (in − out)',fmt(flow.saved)+(flow.income>0?` (${Math.round(100*flow.saved/flow.income)}%)`:''),flow.saved>=0?'gain':'due')}
+    </div></div>
+  <div class="card"><div class="ctitle"><span>Out by category</span></div>
+    ${cats.length?cats.map(c=>barRow(c.category,c.total,cats[0].total)).join(''):'<p class="muted" style="margin:0">No daily expenses this month.</p>'}
+  </div>
+  <div class="card"><div class="ctitle"><span>Position at month end</span></div>
+    <div class="erow"><span class="emain"><span class="etitle">Net worth</span><span class="esub">${chg(netChange)}</span></span><span class="eamt">${fmt(endT.net)}</span></div>
+    <div class="erow"><span class="emain"><span class="etitle">Total dues owed</span><span class="esub">Construction ${fmt(endT.vendorDue)} · Household ${fmt(endT.householdDue)}<br>${chg(duesChange,true)}</span></span><span class="eamt ${duesEnd>0?'red':'green'}">${fmt(duesEnd)}</span></div>
+    <div class="erow"><span class="emain"><span class="etitle">Bank &amp; cash (spendable)</span></span><span class="eamt">${fmt(endT.spendable)}</span></div>
+    <div class="erow"><span class="emain"><span class="etitle">Investments</span></span><span class="eamt">${fmt(endT.inv)}</span></div>
+  </div>`;
 }
 
 /* ================= CONSTRUCTION ================= */
@@ -1104,6 +1313,7 @@ function renderMore(){
     <button class="mrow" onclick="show('categories')"><span class="micon">🏷️</span><span class="emain"><span class="etitle">Categories</span><span class="esub">Add or edit expense, income & construction categories</span></span><span class="chev">›</span></button>
     <button class="mrow" onclick="show('recurring')"><span class="micon">↻</span><span class="emain"><span class="etitle">Recurring</span><span class="esub">EMI, bills, salary reminders</span></span><span class="chev">›</span></button>
     <button class="mrow" onclick="show('search')"><span class="micon">🔍</span><span class="emain"><span class="etitle">Search</span><span class="esub">Find anything across modules</span></span><span class="chev">›</span></button>
+    <button class="mrow" onclick="show('summary')"><span class="micon">📅</span><span class="emain"><span class="etitle">Monthly Summary</span><span class="esub">In, out by category, dues &amp; net worth change</span></span><span class="chev">›</span></button>
     <button class="mrow" onclick="show('reports')"><span class="micon">⚙</span><span class="emain"><span class="etitle">Reports, Export &amp; Settings</span><span class="esub">FY view, Excel/CSV, backup</span></span><span class="chev">›</span></button>
   </div>
   <p class="muted" style="font-size:13px">First run: + Add → Bank/Cash Account (opening balance), Vendor, then log purchases, payments and daily expenses. Paid From deducts that account automatically.</p>`;
@@ -1219,7 +1429,7 @@ function renderReports(){
     <a class="expbtn" href="/api/export.csv?module=assets">⬇ Assets (CSV)</a>
     <a class="expbtn" href="/api/export.csv?module=loans">⬇ Loans (CSV)</a>
     <a class="expbtn" href="/api/export.csv?module=udhaar">⬇ Udhaar (CSV)</a>
-    <a class="expbtn" href="/api/backup.json">⬇ Full backup (JSON)</a>
+    <a class="expbtn" href="/api/backup.json" onclick="markBackup()">⬇ Full backup (JSON)</a>
     <input type="file" id="importFile" accept="application/json,.json" class="hidden" onchange="importBackup(this)">
     <button class="expbtn" onclick="$('#importFile').click()">⬆ Restore from JSON backup</button>
     <p class="red" id="importMsg" style="font-size:13px;margin:4px 0 0"></p>
@@ -1232,7 +1442,9 @@ function renderReports(){
     </div>
     <p class="muted" style="font-size:12px;margin:0 0 10px">Built-up area is used for the ₹ per sq ft figure on the dashboard.</p>
     <button class="btn" onclick="saveReportsSettings()">Save settings</button>
-    <p class="muted" style="font-size:12px;margin:12px 0 0">💡 Tip: add this page to your phone home screen — it opens like an app.</p>
+    <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:10px">
+    <div class="lab" style="margin-bottom:6px">Install as app</div>
+    <p class="muted" style="font-size:13px;margin:0">On your phone browser, open this page, tap the <b>⋮ menu → Add to Home screen / Install app</b>. Money Hub then opens full-screen from its own icon, like a regular app. ${SETTINGS.last_backup?'Last backup: '+dateLabel(SETTINGS.last_backup)+'.':'No backup recorded yet.'}</p></div>
   </div>`;
 }
 async function saveReportsSettings(){
@@ -1290,7 +1502,7 @@ async function saveNewVendor(btn){
 }
 let ADD_TYPE='expense', ADD_PRESET={};
 const TITLES={expense:'Daily Expense',money_in:'Money In',transfer:'Transfer (own accounts)',adjustment:'Adjustment',
-  purchase:'Construction Purchase',payment:'Construction Payment',account:'Bank / Cash Account',vendor:'Vendor',
+  purchase:'Construction Purchase',bill:'Construction Bill (multi-item)',payment:'Construction Payment',account:'Bank / Cash Account',vendor:'Vendor',
   investment:'Investment',asset:'Asset',loan:'Loan',udhaar:'Udhaar Entry',recurring:'Recurring Item',budget:'Set Budget'};
 const F=()=>({
  expense:`<label><span class="lb">Date</span><input name="date" type="date" value="${today()}"></label><label><span class="lb">Description</span><input name="description" required></label>
@@ -1323,6 +1535,12 @@ const F=()=>({
    <label><span class="lb">Rate ₹</span><input name="rate" type="number" step="0.01" required></label>
    <label><span class="lb">Bill No</span><input name="bill_no"></label>
    <label><span class="lb">Bill photo</span><input type="file" id="photoFile" accept="image/*"></label>`,
+ bill:`<label><span class="lb">Date</span><input name="date" type="date" value="${today()}"></label><label><span class="lb">Vendor</span><select name="vendor_id">${vendorOpts()}</select></label>
+   ${newVendorHTML()}
+   <label><span class="lb">Bill No</span><input name="bill_no" placeholder="Shared by all lines"></label>
+   <div id="billLines"></div>
+   <button type="button" class="btn-line" style="width:100%;margin-bottom:10px" onclick="addBillLine()">+ Add line</button>
+   <div style="display:flex;justify-content:space-between;font-size:16px;margin-bottom:12px"><span class="muted" style="font-weight:700">Bill total</span><b id="billTotal">₹0</b></div>`,
  payment:`<label><span class="lb">Date</span><input name="date" type="date" value="${today()}"></label><label><span class="lb">Vendor</span><select name="vendor_id">${vendorOpts()}</select></label>
    ${newVendorHTML()}
    <label><span class="lb">Amount ₹</span><input name="amount" type="number" step="0.01" required></label>
@@ -1358,6 +1576,47 @@ const F=()=>({
  budget:`<label><span class="lb">Category</span><select name="category">${catOpts(ADD_PRESET.scope==='construction'?CONSTRUCTION_CATS:DAILY_CATS,ADD_PRESET.category)}</select></label>
    <label><span class="lb">${ADD_PRESET.scope==='construction'?'Total budget ₹':'Monthly budget ₹'}</span><input name="amount" type="number" step="0.01" required value="${(()=>{const b=BUDGETS.find(x=>x.scope===ADD_PRESET.scope&&x.category===ADD_PRESET.category);return b?b.amount:'';})()}"></label>`,
 });
+function billLineHTML(){
+  return `<div class="bill-line">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <span class="lab">Item line</span>
+      <button type="button" class="ghost" onclick="removeBillLine(this)" aria-label="Remove line">✕</button></div>
+    <label><span class="lb">Item</span><input class="bl-item" placeholder="e.g. Sariya 8mm" oninput="billLineInput(this)"></label>
+    <label><span class="lb">Material</span><select class="bl-material">${catOpts([...new Set(['Other',...MATERIALS])],MATERIALS.includes('Other')?'Other':MATERIALS[0])}</select></label>
+    <div class="bl-grid">
+      <label><span class="lb">Qty</span><input class="bl-qty" type="number" step="0.01" oninput="recalcBill()"></label>
+      <label><span class="lb">Unit</span><select class="bl-unit">${catOpts([...new Set(['bags',...UNITS])],UNITS.includes('bags')?'bags':UNITS[0])}</select></label>
+      <label><span class="lb">Rate ₹</span><input class="bl-rate" type="number" step="0.01" oninput="recalcBill()"></label>
+      <label><span class="lb">Amount</span><input class="bl-amt" readonly value="₹0"></label>
+    </div></div>`;
+}
+function billLineInput(el){
+  const line=el.closest('.bill-line');
+  const sel=line.querySelector('.bl-material');
+  if(sel)sel.value=guessMaterial(el.value);
+}
+function recalcBill(){
+  let total=0;
+  document.querySelectorAll('#billLines .bill-line').forEach(line=>{
+    const qty=parseFloat(line.querySelector('.bl-qty').value)||0;
+    const rate=parseFloat(line.querySelector('.bl-rate').value)||0;
+    const amt=qty*rate; total+=amt;
+    line.querySelector('.bl-amt').value=fmt(amt);
+  });
+  const t=$('#billTotal'); if(t)t.textContent=fmt(total);
+  return total;
+}
+function addBillLine(){
+  const box=$('#billLines'); if(!box)return;
+  box.insertAdjacentHTML('beforeend',billLineHTML());
+  recalcBill();
+}
+function removeBillLine(btn){
+  const box=$('#billLines');
+  if(box.querySelectorAll('.bill-line').length<=1){alert('Keep at least one line.');return;}
+  btn.closest('.bill-line').remove();
+  recalcBill();
+}
 function openDlg(){if(!addDlg.open)addDlg.showModal();}
 function openAdd(){openChooser();openDlg();}
 function chooserRow(label,hint,onclick){
@@ -1369,6 +1628,7 @@ function openChooser(){
     chooserRow('Daily Expense','Day-to-day spend, deducts account',"openForm('expense')")+
     chooserRow('Money In','Salary, interest, any money in',"openForm('money_in')")+
     chooserRow('Construction Purchase','Bill from vendor, adds to due',"openForm('purchase')")+
+    chooserRow('Construction Bill (multi-item)','Many items, one bill — steel sizes etc.',"openForm('bill')")+
     chooserRow('Construction Payment','Pay vendor, deducts account',"openForm('payment')")+
     chooserRow('Transfer','Bank → cash / bank / card',"openForm('transfer')")+
     chooserRow('Udhaar Given','Money given to a person',"openForm('udhaar',{direction:'given'})")+
@@ -1392,9 +1652,15 @@ function openForm(type,preset){
   $('#dlgBody').innerHTML=`<button class="back" onclick="openChooser()">‹ All types</button>
     <form id="addForm" method="dialog">${F()[type]}<button class="btn" type="submit" style="width:100%">Save</button></form>`;
   $('#addForm').onsubmit=ev=>{ev.preventDefault();saveAdd(ADD_TYPE);};
-  if(ADD_PRESET.vendor_id){const s=$('#addForm select[name=vendor_id]');if(s)s.value=ADD_PRESET.vendor_id;}
-  if(ADD_PRESET.person){const s=$('#addForm input[name=person]');if(s)s.value=ADD_PRESET.person;}
-  if(ADD_PRESET.direction){const s=$('#addForm select[name=direction]');if(s)s.value=ADD_PRESET.direction;}
+  if(type==='bill'){addBillLine();addBillLine();}
+  const form=$('#addForm');
+  for(const [k,v] of Object.entries(ADD_PRESET)){
+    if(v===undefined||v===null||v==='')continue;
+    const field=form.querySelector(`[name="${k}"]`);
+    if(!field)continue;
+    if(field.type==='checkbox'){field.checked=!!v&&v!=='0';field.dispatchEvent(new Event('change'));}
+    else field.value=v;
+  }
   openDlg();
 }
 async function uploadPhoto(){
@@ -1403,6 +1669,26 @@ async function uploadPhoto(){
   const r=await fetch('/api/upload',{method:'POST',body:fd}); const j=await r.json(); return j.photo;
 }
 async function saveAdd(t){
+  if(t==='bill'){
+    const head=Object.fromEntries(new FormData($('#addForm')).entries());
+    if(!head.vendor_id){alert('Pick a vendor first (or add a new one).');return;}
+    const lines=[];
+    let bad=false;
+    document.querySelectorAll('#billLines .bill-line').forEach(line=>{
+      const item=line.querySelector('.bl-item').value.trim();
+      const qty=parseFloat(line.querySelector('.bl-qty').value);
+      const rate=parseFloat(line.querySelector('.bl-rate').value);
+      if(!item&&!(qty>0)&&!(rate>0))return; // blank line, skip
+      if(!item||!(qty>0)||!(rate>0)){bad=true;return;}
+      lines.push({vendor_id:+head.vendor_id,date:head.date,bill_no:head.bill_no||null,
+        item,material:line.querySelector('.bl-material').value,qty,
+        unit:line.querySelector('.bl-unit').value,rate});
+    });
+    if(bad){alert('Every filled line needs item, qty and rate. Fix or clear the incomplete line.');return;}
+    if(!lines.length){alert('Add at least one item line with item, qty and rate.');return;}
+    for(const l of lines)await api('/api/purchases',{method:'POST',body:JSON.stringify(l)});
+    addDlg.close(); load(); return;
+  }
   const data=Object.fromEntries(new FormData($('#addForm')).entries());
   ['amount','qty','rate','opening_balance','invested','current_value','purchase_cost','outstanding','emi','day','emi_day','interest_rate','maturity_value']
     .forEach(k=>{if(data[k]!==undefined&&data[k]!=='')data[k]=+data[k];});
