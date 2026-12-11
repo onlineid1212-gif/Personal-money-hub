@@ -367,10 +367,34 @@ function entrySub(e,showDate=true){
 }
 function entrySign(e){if(e.kind==='money_in'||e.kind==='refund')return 1;if(e.kind==='transfer')return 0;
   if(e.kind==='adjustment')return e.amount>=0?1:-1;return -1;}
+function billKey(p){return p.batch?'b:'+p.batch:(p.bill_no?`l:${p.vendor_id}|${p.date}|${p.bill_no}`:'s:'+p.id);}
+function groupPurchases(list){
+  const map=new Map();
+  for(const p of list){
+    const k=billKey(p);
+    if(!map.has(k))map.set(k,{key:k,batch:p.batch||null,vendor_id:p.vendor_id,
+      date:p.date,bill_no:p.bill_no||null,photo:p.photo||null,lines:[],total:0});
+    const g=map.get(k);g.lines.push(p);g.total+=+p.amount||0;
+    if(p.photo&&!g.photo)g.photo=p.photo;
+  }
+  for(const g of map.values())g.lines.sort((a,b)=>a.id-b.id);
+  return [...map.values()];
+}
+function findBill(key){return groupPurchases(PURCHASES).find(g=>g.key===key)||null;}
+function billItem(g){
+  const sub=[dateLabel(g.date)];
+  if(g.bill_no)sub.push('Bill '+g.bill_no);
+  sub.push(g.lines.map(l=>l.item||'Item').join(', '));
+  return {date:g.date,id:Math.max(...g.lines.map(l=>l.id)),ord:1,txn:'bill',
+    billKey:g.key,title:`Purchase · ${vName(g.vendor_id)} · ${g.lines.length} items`,
+    sub:sub.join(' · '),amount:g.total,sign:0};
+}
 function allItems(){
   const items=[];
   for(const e of ENTRIES)items.push({date:e.date,id:e.id,ord:2,txn:'entry',title:entryTitle(e),sub:entrySub(e),amount:+e.amount||0,sign:entrySign(e)});
-  for(const p of PURCHASES){const sub=[dateLabel(p.date)];
+  for(const g of groupPurchases(PURCHASES)){
+    if(g.lines.length>1){items.push(billItem(g));continue;}
+    const p=g.lines[0], sub=[dateLabel(p.date)];
     if(p.qty!=null&&p.qty!=='')sub.push(`${p.qty} ${p.unit||''} @ ${fmt(p.rate)}`);
     if(p.bill_no)sub.push('Bill '+p.bill_no);
     items.push({date:p.date,id:p.id,ord:1,txn:'purchase',title:`${p.item||'Purchase'} · ${vName(p.vendor_id)}`,sub:sub.join(' · '),amount:+p.amount||0,sign:0});}
@@ -390,7 +414,9 @@ function allItems(){
 function rowHTML(it){
   const amt=(it.sign>0?'+':it.sign<0?'−':'')+fmt(Math.abs(it.amount));
   const cls=it.sign>0?'green':it.sign<0?'':'muted';
-  const btns=it.txn?`<button class="ghost" onclick="openTxnEdit('${it.txn}',${it.id})" aria-label="Edit transaction">✎</button><button class="ghost" onclick="delTxn('${it.txn}',${it.id})" aria-label="Delete transaction">✕</button>`:'';
+  const btns=it.txn==='bill'
+    ?`<button class="ghost" onclick="openBillEdit('${encodeURIComponent(it.billKey)}')" aria-label="Edit bill">✎</button><button class="ghost" onclick="delBill('${encodeURIComponent(it.billKey)}')" aria-label="Delete bill">✕</button>`
+    :it.txn?`<button class="ghost" onclick="openTxnEdit('${it.txn}',${it.id})" aria-label="Edit transaction">✎</button><button class="ghost" onclick="delTxn('${it.txn}',${it.id})" aria-label="Delete transaction">✕</button>`:'';
   return `<div class="erow"><span class="emain"><span class="etitle">${it.title}</span><span class="esub">${it.sub}</span></span><span class="eamt ${cls}">${amt}</span>${btns}</div>`;
 }
 async function delTxn(kind,id){
@@ -398,6 +424,73 @@ async function delTxn(kind,id){
   if(!confirm(`Delete this ${label}? Balances and vendor due will recalculate automatically.`))return;
   await api(`/api/${kind==='entry'?'entries':kind+'s'}/${id}`,{method:'DELETE'});
   load();
+}
+function billGroupBody(g){
+  return g.batch?{batch:g.batch}
+    :{batch:null,old_vendor_id:g.vendor_id,old_date:g.date,old_bill_no:g.bill_no};
+}
+async function delBill(encKey){
+  const g=findBill(decodeURIComponent(encKey)); if(!g)return;
+  if(!confirm(`Delete this whole bill — ${g.lines.length} items, ${fmt(g.total)}? Vendor due and materials will recalculate automatically.`))return;
+  await api('/api/purchases/batch',{method:'DELETE',body:JSON.stringify(billGroupBody(g))});
+  addDlg.close(); load();
+}
+function openBillEdit(encKey){
+  const g=findBill(decodeURIComponent(encKey)); if(!g)return;
+  const esc=s=>String(s==null?'':s).replace(/"/g,'&quot;');
+  $('#dlgTitle').textContent='Edit Bill · '+g.lines.length+' items';
+  $('#dlgBody').innerHTML=`<form id="billEditForm" method="dialog">
+    <label><span class="lb">Date</span><input name="date" type="date" value="${g.date||''}"></label>
+    <label><span class="lb">Vendor</span><select name="vendor_id">${vendorOpts()}</select></label>
+    ${newVendorHTML()}
+    <label><span class="lb">Bill No</span><input name="bill_no" value="${esc(g.bill_no)}" placeholder="Shared by all lines"></label>
+    <div id="billLines"></div>
+    <button type="button" class="btn-line" style="width:100%;margin-bottom:10px" onclick="addBillLine()">+ Add line (more items in same bill)</button>
+    <div style="display:flex;justify-content:space-between;font-size:16px;margin-bottom:12px"><span class="muted" style="font-weight:700">Bill total</span><b id="billTotal">₹0</b></div>
+    <label><span class="lb">Bill photo (leave empty to keep existing)</span><input type="file" id="photoFile" accept="image/*"></label>
+    <button class="btn" type="submit" style="width:100%">Save bill</button>
+    <button class="btn-line" type="button" style="width:100%;margin-top:8px;color:var(--due)" onclick="delBill('${encodeURIComponent(g.key)}')">Delete whole bill (${g.lines.length} items)</button></form>`;
+  const form=$('#billEditForm');
+  form.querySelector('select[name=vendor_id]').value=g.vendor_id;
+  const setSel=(sel,val)=>{
+    if(val==null||val==='')return;
+    if(![...sel.options].some(o=>o.value===String(val))){
+      const o=document.createElement('option');o.value=val;o.textContent=val;sel.appendChild(o);}
+    sel.value=val;};
+  for(const l of g.lines){
+    addBillLine();
+    const line=form.querySelectorAll('#billLines .bill-line');
+    const el=line[line.length-1];
+    el.dataset.id=l.id;
+    el.querySelector('.bl-item').value=l.item||'';
+    setSel(el.querySelector('.bl-material'),l.material||guessMaterial(l.item));
+    el.querySelector('.bl-qty').value=l.qty??'';
+    setSel(el.querySelector('.bl-unit'),l.unit);
+    el.querySelector('.bl-rate').value=l.rate??'';
+  }
+  recalcBill();
+  form.onsubmit=async ev=>{ev.preventDefault();
+    const head=Object.fromEntries(new FormData(form).entries());
+    if(!head.vendor_id){alert('Pick a vendor first (or add a new one).');return;}
+    const lines=[];let bad=false;
+    form.querySelectorAll('#billLines .bill-line').forEach(line=>{
+      const item=line.querySelector('.bl-item').value.trim();
+      const qty=parseFloat(line.querySelector('.bl-qty').value);
+      const rate=parseFloat(line.querySelector('.bl-rate').value);
+      if(!item&&!(qty>0)&&!(rate>0))return;
+      if(!item||!(qty>0)||!(rate>0)){bad=true;return;}
+      lines.push({id:line.dataset.id?+line.dataset.id:null,item,
+        material:line.querySelector('.bl-material').value,qty,
+        unit:line.querySelector('.bl-unit').value,rate});
+    });
+    if(bad){alert('Every filled line needs item, qty and rate. Fix or clear the incomplete line.');return;}
+    if(!lines.length){alert('Add at least one item line with item, qty and rate.');return;}
+    const photo=await uploadPhoto();
+    await api('/api/purchases/batch',{method:'PUT',body:JSON.stringify({
+      ...billGroupBody(g),vendor_id:+head.vendor_id,date:head.date,
+      bill_no:head.bill_no||null,photo:photo||g.photo||null,lines})});
+    addDlg.close(); load();};
+  openDlg();
 }
 function openTxnEdit(kind,id){
   const src=kind==='entry'?ENTRIES:kind==='purchase'?PURCHASES:kind==='return'?RETURNS:PAYMENTS;
@@ -923,12 +1016,26 @@ let SEL_VENDOR=null;
 function showVendor(id){SEL_VENDOR=id;renderVendor();show('vendor');}
 function vendorRows(vid){
   const items=[];
-  for(const p of PURCHASES)if(p.vendor_id===vid)items.push({date:p.date,kind:'purchase',obj:p});
+  for(const g of groupPurchases(PURCHASES.filter(p=>p.vendor_id===vid))){
+    if(g.lines.length>1)items.push({date:g.date,kind:'bill',obj:{...g,id:Math.max(...g.lines.map(l=>l.id)),amount:g.total}});
+    else items.push({date:g.date,kind:'purchase',obj:g.lines[0]});
+  }
   for(const r of RETURNS)if(r.vendor_id===vid)items.push({date:r.date,kind:'return',obj:r});
   for(const p of PAYMENTS)if(p.vendor_id===vid)items.push({date:p.date,kind:'payment',obj:p});
   items.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.obj.id-b.obj.id);
   let run=0;
-  return items.map(it=>{run+=it.kind==='purchase'?+it.obj.amount||0:-(+it.obj.amount||0);return{...it,running:run};});
+  return items.map(it=>{run+=(it.kind==='purchase'||it.kind==='bill')?+it.obj.amount||0:-(+it.obj.amount||0);return{...it,running:run};});
+}
+function billRowHTML(g){
+  const lines=g.lines.map(l=>`<div class="erow" style="padding-left:14px"><span class="emain"><span class="etitle" style="font-weight:500">${l.item||'Item'}</span><span class="esub">${l.qty??''} ${l.unit||''} @ ${fmt(l.rate)}</span></span><span class="eamt muted">${fmt(l.amount)}</span></div>`).join('');
+  return `<div class="billwrap"><div class="erow">
+    <button class="emain" style="background:none;border:none;text-align:left;font:inherit;color:var(--text);cursor:pointer;padding:0" onclick="this.closest('.billwrap').querySelector('.billlines').classList.toggle('hidden')" aria-label="Show bill items">
+      <span class="etitle">Bill${g.bill_no?' '+g.bill_no:''} · ${g.lines.length} items ▾</span>
+      <span class="esub">${dateLabel(g.date)} · tap to view items</span></button>
+    <span class="eamt muted">${fmt(g.total)}</span>
+    <button class="ghost" onclick="openBillEdit('${encodeURIComponent(g.key)}')" aria-label="Edit bill">✎</button>
+    <button class="ghost" onclick="delBill('${encodeURIComponent(g.key)}')" aria-label="Delete bill">✕</button></div>
+    <div class="billlines hidden">${lines}</div></div>`;
 }
 function renderVendor(){
   const el=$('#view-vendor');if(SEL_VENDOR==null){el.innerHTML='';return;}
@@ -954,6 +1061,7 @@ function renderVendor(){
   <div class="card"><div class="ctitle"><span>Statement</span></div>
     ${rows.length===0?'<p class="muted" style="font-size:14px;margin:0">No purchases or payments yet.</p>':
     [...rows].reverse().map(r=>{
+      if(r.kind==='bill')return billRowHTML(r.obj)+`<p class="runbal">Balance due after: ${fmt(r.running)}</p>`;
       const it=r.kind==='purchase'
         ?{txn:'purchase',id:r.obj.id,date:r.obj.date,title:`${r.obj.item||'Purchase'}${r.obj.qty!=null&&r.obj.qty!==''?` (${r.obj.qty} ${r.obj.unit||''} @ ${fmt(r.obj.rate)})`:''}${r.obj.bill_no?' · Bill '+r.obj.bill_no:''}`,sub:dateLabel(r.obj.date),amount:+r.obj.amount||0,sign:0}
         :r.kind==='return'
@@ -966,7 +1074,9 @@ function downloadStatement(vid){
   const v=vendorOf(vid);if(!v)return;
   const rows=vendorRows(vid), projectName=SETTINGS.project_name||'Home Construction';
   const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-  const body=rows.map(r=>r.kind==='purchase'
+  const body=rows.map(r=>r.kind==='bill'
+    ?r.obj.lines.map((l,i)=>`<tr><td>${dateLabel(r.obj.date)}</td><td>${i===0&&r.obj.bill_no?'Bill '+esc(r.obj.bill_no)+' · ':''}${esc(l.item)}${l.qty!=null&&l.qty!==''?` (${l.qty} ${esc(l.unit)} @ ${fmt(l.rate)})`:''}</td><td style="text-align:right">${fmt(l.amount)}</td><td></td><td style="text-align:right">${i===r.obj.lines.length-1?fmt(r.running):''}</td></tr>`).join('')
+    :r.kind==='purchase'
     ?`<tr><td>${dateLabel(r.obj.date)}</td><td>${esc(r.obj.item)}${r.obj.qty!=null&&r.obj.qty!==''?` (${r.obj.qty} ${esc(r.obj.unit)} @ ${fmt(r.obj.rate)})`:''}${r.obj.bill_no?' · Bill '+esc(r.obj.bill_no):''}</td><td style="text-align:right">${fmt(r.obj.amount)}</td><td></td><td style="text-align:right">${fmt(r.running)}</td></tr>`
     :r.kind==='return'
     ?`<tr><td>${dateLabel(r.obj.date)}</td><td>Return · ${esc(r.obj.item)}${r.obj.qty!=null&&r.obj.qty!==''?` (${r.obj.qty} ${esc(r.obj.unit)} @ ${fmt(r.obj.rate)})`:''}${r.obj.bill_no?' · Bill '+esc(r.obj.bill_no):''}</td><td style="text-align:right">−${fmt(r.obj.amount)}</td><td></td><td style="text-align:right">${fmt(r.running)}</td></tr>`
@@ -1427,9 +1537,12 @@ function renderSearchResults(){
   for(const e of ENTRIES){const title=entryTitle(e);
     if(`${title} ${e.category||''} ${e.notes||''}`.toLowerCase().includes(q)||amtHit(e.amount))
       items.push({date:e.date,id:e.id,ord:2,txn:'entry',title,sub:entrySub(e),amount:+e.amount||0,sign:entrySign(e)});}
-  for(const p of PURCHASES){
-    if(`${p.item||''} ${vName(p.vendor_id)}`.toLowerCase().includes(q)||amtHit(p.amount))
-      items.push({date:p.date,id:p.id,ord:1,txn:'purchase',title:`${p.item||'Purchase'} · ${vName(p.vendor_id)}`,sub:dateLabel(p.date),amount:+p.amount||0,sign:0});}
+  for(const g of groupPurchases(PURCHASES)){
+    const hit=g.lines.some(p=>`${p.item||''} ${vName(p.vendor_id)}`.toLowerCase().includes(q)||amtHit(p.amount))||amtHit(g.total);
+    if(!hit)continue;
+    if(g.lines.length>1)items.push(billItem(g));
+    else{const p=g.lines[0];
+      items.push({date:p.date,id:p.id,ord:1,txn:'purchase',title:`${p.item||'Purchase'} · ${vName(p.vendor_id)}`,sub:dateLabel(p.date),amount:+p.amount||0,sign:0});}}
   for(const r of RETURNS){
     if(`return ${r.item||''} ${vName(r.vendor_id)}`.toLowerCase().includes(q)||amtHit(r.amount))
       items.push({date:r.date,id:r.id,ord:1,txn:'return',title:`Return · ${r.item||'item'} · ${vName(r.vendor_id)}`,sub:dateLabel(r.date),amount:+r.amount||0,sign:1});}
@@ -1771,7 +1884,8 @@ async function saveAdd(t){
     if(bad){alert('Every filled line needs item, qty and rate. Fix or clear the incomplete line.');return;}
     if(!lines.length){alert('Add at least one item line with item, qty and rate.');return;}
     const photo=await uploadPhoto();
-    for(const l of lines){if(photo)l.photo=photo;
+    const batch=Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+    for(const l of lines){l.batch=batch;if(photo)l.photo=photo;
       await api('/api/purchases',{method:'POST',body:JSON.stringify(l)});}
     addDlg.close(); load(); return;
   }

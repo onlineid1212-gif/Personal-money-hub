@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS vendors(
 CREATE TABLE IF NOT EXISTS purchases(
   id INTEGER PRIMARY KEY, vendor_id INTEGER, date TEXT, item TEXT,
   qty REAL, unit TEXT, rate REAL, amount REAL, bill_no TEXT, stage TEXT,
-  notes TEXT, photo TEXT, material TEXT);
+  notes TEXT, photo TEXT, material TEXT, batch TEXT);
 CREATE TABLE IF NOT EXISTS payments(
   id INTEGER PRIMARY KEY, vendor_id INTEGER, date TEXT, amount REAL,
   account_id INTEGER, mode TEXT, notes TEXT);
@@ -86,6 +86,7 @@ def db():
         g.db.row_factory = sqlite3.Row
         g.db.executescript(SCHEMA)
         for table, col, typ in (("purchases", "material", "TEXT"),
+                                ("purchases", "batch", "TEXT"),
                                 ("entries", "vendor", "TEXT"),
                                 ("entries", "credit", "INTEGER DEFAULT 0")):
             cols = [r[1] for r in g.db.execute(f"PRAGMA table_info({table})")]
@@ -305,11 +306,12 @@ def purchase_create():
     d = request.json or {}
     amount = (d.get("qty") or 0) * (d.get("rate") or 0)
     cur = db().execute(
-        "INSERT INTO purchases(vendor_id,date,item,qty,unit,rate,amount,bill_no,stage,notes,photo,material)"
-        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO purchases(vendor_id,date,item,qty,unit,rate,amount,bill_no,stage,notes,photo,material,batch)"
+        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (d.get("vendor_id"), d.get("date"), d.get("item"), d.get("qty"),
          d.get("unit"), d.get("rate"), amount, d.get("bill_no"),
-         d.get("stage"), d.get("notes"), d.get("photo"), d.get("material")))
+         d.get("stage"), d.get("notes"), d.get("photo"), d.get("material"),
+         d.get("batch")))
     db().commit()
     return jsonify(one("SELECT * FROM purchases WHERE id=?", (cur.lastrowid,))), 201
 
@@ -330,7 +332,7 @@ def purchase_update(rid):
     merged = {**cur, **{k: d[k] for k in d if k in cur and k != "id"}}
     merged["amount"] = (merged.get("qty") or 0) * (merged.get("rate") or 0)
     cols = ["vendor_id", "date", "item", "qty", "unit", "rate", "amount",
-            "bill_no", "stage", "notes", "photo", "material"]
+            "bill_no", "stage", "notes", "photo", "material", "batch"]
     db().execute(f"UPDATE purchases SET {', '.join(c + '=?' for c in cols)} WHERE id=?",
                  [merged.get(c) for c in cols] + [rid])
     db().commit()
@@ -343,6 +345,67 @@ def purchase_delete(rid):
     db().execute("DELETE FROM purchases WHERE id=?", (rid,))
     db().commit()
     return jsonify({"ok": True})
+
+def _batch_group(d):
+    """Rows of one bill: by batch id, or legacy vendor+date+bill_no."""
+    if d.get("batch"):
+        return rows("SELECT * FROM purchases WHERE batch=? ORDER BY id",
+                    (d["batch"],))
+    return rows("SELECT * FROM purchases WHERE vendor_id=? AND date=?"
+                " AND bill_no IS ? ORDER BY id",
+                (d.get("old_vendor_id"), d.get("old_date"),
+                 d.get("old_bill_no")))
+
+
+@app.put("/api/purchases/batch")
+@login_required
+def purchase_batch_update():
+    d = request.json or {}
+    lines = d.get("lines") or []
+    if not lines:
+        return jsonify({"error": "at least one line required"}), 400
+    group = _batch_group(d)
+    batch = d.get("batch") or uuid.uuid4().hex
+    keep = {l["id"] for l in lines if l.get("id")}
+    for r in group:
+        if r["id"] not in keep:
+            db().execute("DELETE FROM purchases WHERE id=?", (r["id"],))
+    group_ids = {r["id"] for r in group}
+    for l in lines:
+        amount = (l.get("qty") or 0) * (l.get("rate") or 0)
+        photo = d["photo"] if "photo" in d else l.get("photo")
+        if l.get("id") and l["id"] in group_ids:
+            db().execute(
+                "UPDATE purchases SET vendor_id=?,date=?,item=?,qty=?,unit=?,"
+                "rate=?,amount=?,bill_no=?,photo=?,material=?,batch=?"
+                " WHERE id=?",
+                (d.get("vendor_id"), d.get("date"), l.get("item"),
+                 l.get("qty"), l.get("unit"), l.get("rate"), amount,
+                 d.get("bill_no"), photo, l.get("material"), batch,
+                 l["id"]))
+        else:
+            db().execute(
+                "INSERT INTO purchases(vendor_id,date,item,qty,unit,rate,"
+                "amount,bill_no,photo,material,batch)"
+                " VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (d.get("vendor_id"), d.get("date"), l.get("item"),
+                 l.get("qty"), l.get("unit"), l.get("rate"), amount,
+                 d.get("bill_no"), photo, l.get("material"), batch))
+    db().commit()
+    return jsonify(rows("SELECT * FROM purchases WHERE batch=? ORDER BY id",
+                        (batch,)))
+
+
+@app.delete("/api/purchases/batch")
+@login_required
+def purchase_batch_delete():
+    d = request.json or {}
+    group = _batch_group(d)
+    for r in group:
+        db().execute("DELETE FROM purchases WHERE id=?", (r["id"],))
+    db().commit()
+    return jsonify({"ok": True, "deleted": len(group)})
+
 
 
 @app.post("/api/payments")
