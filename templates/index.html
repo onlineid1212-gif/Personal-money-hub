@@ -206,7 +206,7 @@ const fmt=n=>{n=+n||0;const s=n<0?'-':'';const a=Math.abs(n);
   return s+'₹'+t;};
 const fmtC=n=>{n=+n||0;const s=n<0?'-':'';const a=Math.abs(n);const trim=v=>v.toFixed(2).replace(/\.?0+$/,'');
   if(a>=1e7)return s+'₹'+trim(a/1e7)+'Cr'; if(a>=1e5)return s+'₹'+trim(a/1e5)+'L'; return fmt(n);};
-let D=null, ENTRIES=[], PURCHASES=[], PAYMENTS=[], UDHAAR=[], RECURRING=[], BUDGETS=[], ASSETS=[], LOANS=[], SETTINGS={};
+let D=null, ENTRIES=[], PURCHASES=[], PAYMENTS=[], RETURNS=[], UDHAAR=[], RECURRING=[], BUDGETS=[], ASSETS=[], LOANS=[], SETTINGS={};
 let DAILY_CATS=['Food','Fuel','Transport','Shopping','Bills','Bills/EMI','Health','Small Hardware','Tools','Site Misc','Other'];
 let CONSTRUCTION_CATS=['Cement','Steel','Sand & Bricks','Hardware','Labour','Electrical','Plumbing','Tiles & Flooring','Paint','Woodwork','Contractor Fees','Other'];
 const STAGES=['Foundation','Structure','Brickwork','Plaster','Electrical','Plumbing','Flooring','Painting','Finishing','Other'];
@@ -245,6 +245,7 @@ async function doLogin(){
 async function load(){
   D=await api('/api/dashboard'); ENTRIES=await api('/api/entries');
   PURCHASES=await api('/api/purchases'); PAYMENTS=await api('/api/payments');
+  RETURNS=await api('/api/returns');
   UDHAAR=await api('/api/udhaar'); RECURRING=await api('/api/recurring');
   BUDGETS=await api('/api/budgets'); ASSETS=await api('/api/assets');
   LOANS=await api('/api/loans'); SETTINGS=await api('/api/settings');
@@ -281,6 +282,7 @@ function accDelta(acc,e){
   if(e.account_id===acc.id){
     if(e.kind==='expense')return card?+e.amount:-e.amount;
     if(e.kind==='settle')return card?+e.amount:-e.amount;
+    if(e.kind==='refund')return card?-e.amount:+e.amount;
     if(e.kind==='money_in')return card?0:+e.amount;
     if(e.kind==='adjustment')return card?0:+e.amount;
     if(e.kind==='transfer')return card?0:-e.amount;
@@ -306,6 +308,7 @@ function totalsAt(cutoff){
     if(snaps.length)inv=+snaps[snaps.length-1].total_value||0;}
   let purchased=0,paid=0;
   for(const p of PURCHASES){if(cutoff&&p.date>cutoff)continue;purchased+=+p.amount||0;}
+  for(const r of RETURNS){if(cutoff&&r.date>cutoff)continue;purchased-=+r.amount||0;}
   for(const p of PAYMENTS){if(cutoff&&p.date>cutoff)continue;paid+=+p.amount||0;}
   let receivable=0,payable=0;const per={};
   for(const u of UDHAAR){if(cutoff&&u.date>cutoff)continue;per[u.person]=(per[u.person]||0)+udhaarDelta(u);}
@@ -313,7 +316,7 @@ function totalsAt(cutoff){
   let householdDue=0;
   for(const e of ENTRIES){if(cutoff&&e.date>cutoff)continue;
     if(e.kind==='expense'&&e.credit)householdDue+=+e.amount||0;
-    else if(e.kind==='settle')householdDue-=+e.amount||0;}
+    else if(e.kind==='settle'||(e.kind==='refund'&&e.credit))householdDue-=+e.amount||0;}
   const liquid=spendable+inv+receivable-(purchased-paid)-householdDue-D.loans_total-cardDue-payable;
   return{spendable,fd,cardDue,inv,invInvested:D.inv_invested,receivable,payable,
     vendorDue:purchased-paid,householdDue,purchased,paid,loans:D.loans_total,assets:D.assets_total,
@@ -323,16 +326,18 @@ function moneyFlow(r){
   let income=0,daily=0,bills=0,cp=0;
   for(const e of ENTRIES){if(!inRange(e.date,r))continue;
     if(e.kind==='money_in')income+=+e.amount||0;
-    else if(e.kind==='expense'){if(e.category==='Bills/EMI')bills+=+e.amount||0;else daily+=+e.amount||0;}}
+    else if(e.kind==='expense'){if(e.category==='Bills/EMI')bills+=+e.amount||0;else daily+=+e.amount||0;}
+    else if(e.kind==='refund'){if(e.category==='Bills/EMI')bills-=+e.amount||0;else daily-=+e.amount||0;}}
   for(const p of PAYMENTS){if(inRange(p.date,r))cp+=+p.amount||0;}
   const out=daily+bills+cp;
   return{income,daily,bills,constructionPaid:cp,out,saved:income-out};
 }
 function catTotals(r){
   const map={};
-  for(const e of ENTRIES){if(e.kind!=='expense'||!inRange(e.date,r))continue;
-    const c=e.category||'Other';map[c]=(map[c]||0)+(+e.amount||0);}
-  return Object.entries(map).map(([category,total])=>({category,total})).sort((a,b)=>b.total-a.total);
+  for(const e of ENTRIES){if((e.kind!=='expense'&&e.kind!=='refund')||!inRange(e.date,r))continue;
+    const c=e.category||'Other';map[c]=(map[c]||0)+(e.kind==='refund'?-(+e.amount||0):(+e.amount||0));}
+  return Object.entries(map).map(([category,total])=>({category,total}))
+    .filter(x=>x.total!==0).sort((a,b)=>b.total-a.total);
 }
 function udhaarPeople(){
   const map={};
@@ -351,14 +356,16 @@ function entryTitle(e){
     return t?`Transfer ${f} → ${t}`:`Transfer out · ${f}`;}
   if(e.kind==='adjustment')return 'Adjustment · '+aName(e.account_id);
   if(e.kind==='settle')return 'Settled · '+(e.vendor||'vendor');
+  if(e.kind==='refund')return 'Refund · '+(e.description||e.category||'expense');
   return e.description||e.category||e.kind;
 }
 function entrySub(e,showDate=true){
-  const s=[];if(showDate)s.push(dateLabel(e.date));if(e.vendor)s.push(e.vendor);if(e.credit)s.push('On credit');if(e.category)s.push(e.category);
+  const s=[];if(showDate)s.push(dateLabel(e.date));if(e.vendor)s.push(e.vendor);
+  if(e.credit)s.push(e.kind==='refund'?'Against credit due':'On credit');if(e.category)s.push(e.category);
   if(e.account_id&&e.kind!=='transfer')s.push(aName(e.account_id));
   if(e.mode)s.push(e.mode);if(e.notes)s.push(e.notes);return s.join(' · ');
 }
-function entrySign(e){if(e.kind==='money_in')return 1;if(e.kind==='transfer')return 0;
+function entrySign(e){if(e.kind==='money_in'||e.kind==='refund')return 1;if(e.kind==='transfer')return 0;
   if(e.kind==='adjustment')return e.amount>=0?1:-1;return -1;}
 function allItems(){
   const items=[];
@@ -369,7 +376,15 @@ function allItems(){
     items.push({date:p.date,id:p.id,ord:1,txn:'purchase',title:`${p.item||'Purchase'} · ${vName(p.vendor_id)}`,sub:sub.join(' · '),amount:+p.amount||0,sign:0});}
   for(const p of PAYMENTS){const sub=[dateLabel(p.date)];
     if(aName(p.account_id))sub.push(aName(p.account_id));if(p.mode)sub.push(p.mode);
-    items.push({date:p.date,id:p.id,ord:3,txn:'payment',title:'Payment · '+vName(p.vendor_id),sub:sub.join(' · '),amount:+p.amount||0,sign:-1});}
+    if(p.notes)sub.push(p.notes);
+    items.push({date:p.date,id:p.id,ord:3,txn:'payment',
+      title:(+p.amount<0?'Refund received · ':'Payment · ')+vName(p.vendor_id),
+      sub:sub.join(' · '),amount:+p.amount||0,sign:+p.amount<0?1:-1});}
+  for(const r of RETURNS){const sub=[dateLabel(r.date)];
+    if(r.qty!=null&&r.qty!=='')sub.push(`${r.qty} ${r.unit||''} @ ${fmt(r.rate)}`);
+    if(r.bill_no)sub.push('Bill '+r.bill_no);
+    sub.push(r.refund_account_id?'Refund to '+aName(r.refund_account_id):'Adjusted against due');
+    items.push({date:r.date,id:r.id,ord:1,txn:'return',title:`Return · ${r.item||'item'} · ${vName(r.vendor_id)}`,sub:sub.join(' · '),amount:+r.amount||0,sign:1});}
   return items.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.ord-a.ord)||(b.id-a.id));
 }
 function rowHTML(it){
@@ -379,26 +394,26 @@ function rowHTML(it){
   return `<div class="erow"><span class="emain"><span class="etitle">${it.title}</span><span class="esub">${it.sub}</span></span><span class="eamt ${cls}">${amt}</span>${btns}</div>`;
 }
 async function delTxn(kind,id){
-  const label=kind==='purchase'?'purchase':kind==='payment'?'payment':'entry';
+  const label=kind==='purchase'?'purchase':kind==='payment'?'payment':kind==='return'?'return (and its refund payment, if any)':'entry';
   if(!confirm(`Delete this ${label}? Balances and vendor due will recalculate automatically.`))return;
   await api(`/api/${kind==='entry'?'entries':kind+'s'}/${id}`,{method:'DELETE'});
   load();
 }
 function openTxnEdit(kind,id){
-  const src=kind==='entry'?ENTRIES:kind==='purchase'?PURCHASES:PAYMENTS;
+  const src=kind==='entry'?ENTRIES:kind==='purchase'?PURCHASES:kind==='return'?RETURNS:PAYMENTS;
   const o=src.find(x=>x.id===id); if(!o) return;
   const esc=s=>String(s==null?'':s).replace(/"/g,'&quot;');
   let fields='', title='';
   if(kind==='entry'){
-    title='Edit '+(o.kind==='money_in'?'Money In':o.kind==='transfer'?'Transfer':o.kind==='adjustment'?'Adjustment':o.kind==='settle'?'Settlement':o.credit?'Credit Expense':'Expense');
+    title='Edit '+(o.kind==='money_in'?'Money In':o.kind==='transfer'?'Transfer':o.kind==='adjustment'?'Adjustment':o.kind==='settle'?'Settlement':o.kind==='refund'?(o.credit?'Refund (against credit due)':'Expense Refund'):o.credit?'Credit Expense':'Expense');
     const cats=o.kind==='money_in'?INCOME_CATS:DAILY_CATS;
     fields=`<label><span class="lb">Date</span><input name="date" type="date" value="${o.date||''}"></label>
     <label><span class="lb">Description</span><input name="description" value="${esc(o.description)}"></label>
-    ${(o.kind==='expense'||o.kind==='settle')?`<label><span class="lb">Vendor${o.credit||o.kind==='settle'?'':' / Paid to (optional)'}</span><input name="vendor" list="vendorNames" value="${esc(o.vendor)}"><datalist id="vendorNames">${vendorNameOpts()}</datalist></label>`:''}
-    ${(o.kind==='expense'||o.kind==='money_in')?`<label><span class="lb">Category</span><select name="category">${catOpts([...new Set([o.category||'Other',...cats])],o.category||'Other')}</select></label>`:''}
+    ${(o.kind==='expense'||o.kind==='settle'||o.kind==='refund')?`<label><span class="lb">Vendor${o.credit||o.kind==='settle'?'':' / Paid to (optional)'}</span><input name="vendor" list="vendorNames" value="${esc(o.vendor)}"><datalist id="vendorNames">${vendorNameOpts()}</datalist></label>`:''}
+    ${(o.kind==='expense'||o.kind==='money_in'||o.kind==='refund')?`<label><span class="lb">Category</span><select name="category">${catOpts([...new Set([o.category||'Other',...cats])],o.category||'Other')}</select></label>`:''}
     <label><span class="lb">Amount ₹</span><input name="amount" type="number" step="0.01" required value="${o.amount??''}"></label>
-    ${o.credit?`<p class="muted" style="font-size:13px;margin:0 0 10px">On credit — nothing deducted yet. This amount sits in ${esc(o.vendor)||'the vendor'}'s due until you settle from the Expenses page.</p>`:
-    `<label><span class="lb">${o.kind==='expense'||o.kind==='settle'?'Paid From':'Account'}</span><select name="account_id">${o.kind==='expense'||o.kind==='settle'?accOpts():allAccOpts()}</select></label>
+    ${o.credit?`<p class="muted" style="font-size:13px;margin:0 0 10px">${o.kind==='refund'?`This refund reduces ${esc(o.vendor)||'the vendor'}'s credit due. No account is touched.`:`On credit — nothing deducted yet. This amount sits in ${esc(o.vendor)||'the vendor'}'s due until you settle from the Expenses page.`}</p>`:
+    `<label><span class="lb">${o.kind==='refund'?'Refund To':o.kind==='expense'||o.kind==='settle'?'Paid From':'Account'}</span><select name="account_id">${o.kind==='refund'?spendableAccOpts():o.kind==='expense'||o.kind==='settle'?accOpts():allAccOpts()}</select></label>
     ${o.kind==='transfer'?`<label><span class="lb">To</span><select name="to_account_id">${allAccOpts()}</select></label>`:''}
     <label><span class="lb">Mode</span><select name="mode">${catOpts(MODES,o.mode||'UPI')}</select></label>`}
     <label><span class="lb">Notes</span><input name="notes" value="${esc(o.notes)}"></label>`;
@@ -414,6 +429,23 @@ function openTxnEdit(kind,id){
     <label><span class="lb">Rate ₹</span><input name="rate" type="number" step="0.01" required value="${o.rate??''}"></label>
     <label><span class="lb">Bill No</span><input name="bill_no" value="${esc(o.bill_no)}"></label>
 `;
+  }else if(kind==='return'){
+    title='Edit Return';
+    fields=`<label><span class="lb">Date</span><input name="date" type="date" value="${o.date||''}"></label>
+    <label><span class="lb">Vendor</span><select name="vendor_id">${vendorOpts()}</select></label>
+    ${newVendorHTML()}
+    <label><span class="lb">Item returned</span><input name="item" required value="${esc(o.item)}" oninput="const s=this.form.querySelector('select[name=material]');if(s)s.value=guessMaterial(this.value)"></label>
+    <label><span class="lb">Material (for overall usage)</span><select name="material">${catOpts([...new Set([(o.material||guessMaterial(o.item)),...MATERIALS])],o.material||guessMaterial(o.item))}</select></label>
+    <label><span class="lb">Qty returned</span><input name="qty" type="number" step="0.01" required value="${o.qty??''}"></label>
+    <label><span class="lb">Unit</span><select name="unit">${catOpts([...new Set([o.unit||'bags',...UNITS])],o.unit||'bags')}</select></label>
+    <label><span class="lb">Rate ₹</span><input name="rate" type="number" step="0.01" required value="${o.rate??''}"></label>
+    <label><span class="lb">Bill No</span><input name="bill_no" value="${esc(o.bill_no)}"></label>
+    <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px"><input type="checkbox" name="refund_received" style="width:auto;margin:2px 0 0" ${o.refund_account_id?'checked':''} onchange="document.getElementById('refundWrap').classList.toggle('hidden',!this.checked)"> <span><b>Refund received</b><br><span class="muted">Vendor gave money back — it goes into the account below. Unticked = adjusted against vendor due only.</span></span></label>
+    <div id="refundWrap" class="${o.refund_account_id?'':'hidden'}">
+    <label><span class="lb">Refund To</span><select name="refund_account_id">${spendableAccOpts()}</select></label>
+    <label><span class="lb">Mode</span><select name="refund_mode">${catOpts(MODES,o.refund_mode||'Cash')}</select></label>
+    </div>
+    <label><span class="lb">Notes</span><input name="notes" value="${esc(o.notes)}"></label>`;
   }else{
     title='Edit Payment';
     fields=`<label><span class="lb">Date</span><input name="date" type="date" value="${o.date||''}"></label>
@@ -432,10 +464,17 @@ function openTxnEdit(kind,id){
   if(o.vendor_id!=null){const s=form.querySelector('select[name=vendor_id]');if(s)s.value=o.vendor_id;}
   if(o.account_id!=null){const s=form.querySelector('select[name=account_id]');if(s)s.value=o.account_id;}
   if(o.to_account_id!=null){const s=form.querySelector('select[name=to_account_id]');if(s)s.value=o.to_account_id;}
+  if(o.refund_account_id!=null){const s=form.querySelector('select[name=refund_account_id]');if(s)s.value=o.refund_account_id;}
   form.onsubmit=async ev=>{ev.preventDefault();
     const data=Object.fromEntries(new FormData(form).entries());
     ['amount','qty','rate'].forEach(k=>{if(data[k]!==undefined&&data[k]!=='')data[k]=+data[k];});
-    ['vendor_id','account_id','to_account_id'].forEach(k=>{if(data[k])data[k]=+data[k];});
+    ['vendor_id','account_id','to_account_id','refund_account_id'].forEach(k=>{if(data[k])data[k]=+data[k];});
+    if(kind==='return'){
+      if(!data.refund_received){data.refund_account_id=null;data.refund_mode=null;}
+      delete data.refund_received;
+    }
+    if(kind==='entry'&&o.kind==='refund'&&o.credit&&!(data.vendor||'').trim()){
+      alert('Vendor name is required for a refund against credit due.');return;}
     await api(`/api/${kind==='entry'?'entries':kind+'s'}/${id}`,{method:'PUT',body:JSON.stringify(data)});
     addDlg.close(); load();};
   openDlg();
@@ -463,8 +502,8 @@ function buildAlerts(T){
       const d=daysUntil(a.maturity_date);
       if(d>=0&&d<=30)alerts.push({text:`${a.name} matures in ${d} day${d===1?'':'s'}`,view:'bank'});}}
   for(const b of BUDGETS.filter(x=>x.scope==='daily')){
-    const spent=ENTRIES.filter(e=>e.kind==='expense'&&e.category===b.category&&mkOf(e.date)===mk)
-      .reduce((s,e)=>s+(+e.amount||0),0);
+    const spent=ENTRIES.filter(e=>(e.kind==='expense'||e.kind==='refund')&&e.category===b.category&&mkOf(e.date)===mk)
+      .reduce((s,e)=>s+(e.kind==='refund'?-(+e.amount||0):(+e.amount||0)),0);
     if(+b.amount>0&&spent>=+b.amount*0.8)
       alerts.push({text:`${b.category} budget ${Math.round(100*spent/+b.amount)}% used`,view:'expenses'});}
   const stale=(D.investments||[]).filter(i=>i.updated_at&&daysUntil(i.updated_at)<-30);
@@ -551,7 +590,8 @@ function renderHome(){
   const prevDaily=catTotals(periodRange('lastMonth')).reduce((s,x)=>s+x.total,0);
   const thisDaily=catTotals(periodRange('month')).reduce((s,x)=>s+x.total,0);
   const dailyVsPrev=prevDaily>0?Math.round(100*(thisDaily-prevDaily)/prevDaily):null;
-  const todaySpend=ENTRIES.filter(e=>e.kind==='expense'&&e.date===today()).reduce((s,e)=>s+(+e.amount||0),0);
+  const todaySpend=ENTRIES.filter(e=>(e.kind==='expense'||e.kind==='refund')&&e.date===today())
+    .reduce((s,e)=>s+(e.kind==='refund'?-(+e.amount||0):(+e.amount||0)),0);
   const dom=+today().slice(8,10), dailyAvg=dom>0?Math.round(thisDaily/dom):0;
   const gain=D.inv_value-D.inv_invested, gainPct=D.inv_invested>0?(100*gain/D.inv_invested):0;
   const alloc={};(D.investments||[]).forEach(i=>{alloc[i.type]=(alloc[i.type]||0)+(+i.current_value||0);});
@@ -647,7 +687,7 @@ async function skipSetup(){await api('/api/settings',{method:'POST',body:JSON.st
 /* ================= EXPENSES ================= */
 let EXP_M=null, EXP_C='', EXP_Q='';
 function expFiltered(){
-  return ENTRIES.filter(e=>e.kind==='expense'
+  return ENTRIES.filter(e=>(e.kind==='expense'||e.kind==='refund')
     &&(!EXP_M||mkOf(e.date)===EXP_M)
     &&(!EXP_C||(e.category||'Other')===EXP_C)
     &&(!EXP_Q||`${e.description||''} ${e.category||''} ${e.notes||''} ${e.vendor||''}`.toLowerCase().includes(EXP_Q.toLowerCase())));
@@ -657,16 +697,16 @@ function expListHTML(){
   if(!list.length)return emptyHTML('No expenses here yet.','Add expense',"openForm('expense')");
   const groups={};list.forEach(e=>{(groups[e.date]=groups[e.date]||[]).push(e);});
   return Object.keys(groups).sort().reverse().map(d=>{
-    const day=groups[d], tot=day.reduce((s,e)=>s+(+e.amount||0),0);
+    const day=groups[d], tot=day.reduce((s,e)=>s+(e.kind==='refund'?-(+e.amount||0):(+e.amount||0)),0);
     return `<p class="lab" style="margin:12px 0 2px">${dateLabel(d)} · ${fmt(tot)}</p>`+
-      day.map(e=>`<div class="erow"><span class="emain"><span class="etitle">${e.description||e.category||'Expense'}</span><span class="esub">${entrySub(e,false)}</span></span><span class="eamt">−${fmt(Math.abs(+e.amount||0))}</span><button class="ghost" onclick="openTxnEdit('entry',${e.id})" aria-label="Edit entry">✎</button><button class="ghost" onclick="delEntry(${e.id})" aria-label="Delete">✕</button></div>`).join('');
+      day.map(e=>`<div class="erow"><span class="emain"><span class="etitle">${e.kind==='refund'?'Refund · ':''}${e.description||e.category||'Expense'}</span><span class="esub">${entrySub(e,false)}</span></span><span class="eamt ${e.kind==='refund'?'green':''}">${e.kind==='refund'?'+':'−'}${fmt(Math.abs(+e.amount||0))}</span><button class="ghost" onclick="openTxnEdit('entry',${e.id})" aria-label="Edit entry">✎</button><button class="ghost" onclick="delEntry(${e.id})" aria-label="Delete">✕</button></div>`).join('');
   }).join('');
 }
 function renderExpenses(){
   if(EXP_M===null)EXP_M=mkOf(today());
   const range=EXP_M?{start:EXP_M+'-01',end:shiftMonth(EXP_M,1)+'-01'}:{start:'0000-01-01',end:'9999-12-31'};
   const cats=catTotals(range);
-  const total=expFiltered().reduce((s,e)=>s+(+e.amount||0),0);
+  const total=expFiltered().reduce((s,e)=>s+(e.kind==='refund'?-(+e.amount||0):(+e.amount||0)),0);
   const budgets=BUDGETS.filter(b=>b.scope==='daily'), curMk=mkOf(today());
   $('#view-expenses').innerHTML=`
   <div class="vhead"><h1>Daily Expenses</h1><button class="btn" onclick="openForm('expense')">＋ Add</button></div>
@@ -678,7 +718,7 @@ function renderExpenses(){
         <option value="">All categories</option>${DAILY_CATS.map(c=>`<option ${EXP_C===c?'selected':''}>${c}</option>`).join('')}</select></label>
     </div>
     <div style="display:flex;gap:8px">
-      <input placeholder="Search description…" value="${EXP_Q.replace(/"/g,'&quot;')}" oninput="EXP_Q=this.value;$('#expList').innerHTML=expListHTML();$('#expTotal').textContent=fmt(expFiltered().reduce((s,e)=>s+(+e.amount||0),0))" style="margin:0">
+      <input placeholder="Search description…" value="${EXP_Q.replace(/"/g,'&quot;')}" oninput="EXP_Q=this.value;$('#expList').innerHTML=expListHTML();$('#expTotal').textContent=fmt(expFiltered().reduce((s,e)=>s+(e.kind==='refund'?-(+e.amount||0):(+e.amount||0)),0))" style="margin:0">
       ${EXP_M?`<button class="btn-alt" style="white-space:nowrap" onclick="EXP_M='';renderExpenses()">All months</button>`:''}
     </div>
     ${cats.length?`<div style="margin-top:14px">${cats.map(c=>`<div onclick="EXP_C=EXP_C==='${c.category}'?'':'${c.category}';renderExpenses()" style="cursor:pointer">${barRow(c.category,c.total,cats[0].total)}</div>`).join('')}</div>`:''}
@@ -690,14 +730,14 @@ function renderExpenses(){
       <span class="eamt ${h.due>0?'red':'green'}">${h.due>0?fmt(h.due):'Adv '+fmt(-h.due)}</span>
       ${h.due>0?`<button class="act" onclick="openSettle('${h.vendor.replace(/'/g,"\\'")}',${h.due})">Settle</button>`:''}</div>`).join('')}
     <p class="muted" style="font-size:12px;margin:8px 0 0">Credit purchases add to the due without touching bank/cash. Settling deducts the account you pay from.</p></div>`:'';})()}
-  ${(()=>{const vm={};ENTRIES.filter(e=>e.kind==='expense'&&e.vendor&&e.date>=range.start&&e.date<range.end)
-      .forEach(e=>{const k=e.vendor.trim();vm[k]=(vm[k]||0)+(+e.amount||0);});
+  ${(()=>{const vm={};ENTRIES.filter(e=>(e.kind==='expense'||e.kind==='refund')&&e.vendor&&e.date>=range.start&&e.date<range.end)
+      .forEach(e=>{const k=e.vendor.trim();vm[k]=(vm[k]||0)+(e.kind==='refund'?-(+e.amount||0):(+e.amount||0));});
     const vs=Object.entries(vm).sort((a,b)=>b[1]-a[1]);
     return vs.length?`<div class="card"><div class="ctitle"><span>Vendor-wise ${EXP_M?monthLabel(EXP_M):'(all time)'}</span></div>
     ${vs.map(([name,amt])=>`<button class="erow" onclick="EXP_Q='${name.replace(/'/g,"\\'")}';renderExpenses()"><span class="emain"><span class="etitle">${name}</span></span><span class="eamt">${fmt(amt)}</span><span class="chev">›</span></button>`).join('')}</div>`:'';})()}
   <div class="card"><div class="ctitle"><span>Monthly category budgets</span><button class="act" onclick="openForm('budget',{scope:'daily'})">Set budget</button></div>
     ${budgets.length===0?'<p class="muted" style="font-size:14px;margin:0">No budgets set. Set one for Food, Fuel etc. and get an alert at 80%.</p>':
-    budgets.map(b=>{const spent=ENTRIES.filter(e=>e.kind==='expense'&&e.category===b.category&&mkOf(e.date)===curMk).reduce((s,e)=>s+(+e.amount||0),0);
+    budgets.map(b=>{const spent=ENTRIES.filter(e=>(e.kind==='expense'||e.kind==='refund')&&e.category===b.category&&mkOf(e.date)===curMk).reduce((s,e)=>s+(e.kind==='refund'?-(+e.amount||0):(+e.amount||0)),0);
       const pct=+b.amount>0?Math.round(100*spent/+b.amount):0;
       return `<div onclick="openForm('budget',{scope:'daily',category:'${b.category}'})" style="cursor:pointer;margin-bottom:10px">
         <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:3px"><span style="font-weight:600">${b.category}</span>
@@ -730,17 +770,17 @@ function openSettle(vendor,due){
 let SEL_HVENDOR='';
 function showHVendor(name){SEL_HVENDOR=name;renderHVendor();show('hvendor');}
 function hVendorRows(name){
-  const items=ENTRIES.filter(e=>e.vendor===name&&((e.kind==='expense'&&e.credit)||e.kind==='settle'))
+  const items=ENTRIES.filter(e=>e.vendor===name&&((e.kind==='expense'&&e.credit)||e.kind==='settle'||(e.kind==='refund'&&e.credit)))
     .slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id);
   let run=0;
-  return items.map(e=>{run+=e.kind==='settle'?-(+e.amount||0):(+e.amount||0);return{obj:e,running:run};});
+  return items.map(e=>{run+=(e.kind==='settle'||e.kind==='refund')?-(+e.amount||0):(+e.amount||0);return{obj:e,running:run};});
 }
 function renderHVendor(){
   const el=$('#view-hvendor'); if(!el)return;
   if(!SEL_HVENDOR){el.innerHTML='';return;}
   const rows=hVendorRows(SEL_HVENDOR);
-  const taken=rows.filter(r=>r.obj.kind!=='settle').reduce((s,r)=>s+(+r.obj.amount||0),0);
-  const settled=rows.filter(r=>r.obj.kind==='settle').reduce((s,r)=>s+(+r.obj.amount||0),0);
+  const taken=rows.filter(r=>r.obj.kind==='expense').reduce((s,r)=>s+(+r.obj.amount||0),0);
+  const settled=rows.filter(r=>r.obj.kind!=='expense').reduce((s,r)=>s+(+r.obj.amount||0),0);
   const due=taken-settled;
   el.innerHTML=`
   <button class="back" onclick="show('expenses')">← Expenses</button>
@@ -759,17 +799,17 @@ function renderHVendor(){
     [...rows].reverse().map(r=>{
       const e=r.obj;
       const it={txn:'entry',id:e.id,
-        title:e.kind==='settle'?`Settlement${e.mode?' ('+e.mode+')':''}`:(e.description||e.category||'Credit purchase'),
-        sub:dateLabel(e.date)+(e.kind==='settle'?(aName(e.account_id)?' · '+aName(e.account_id):''):(e.category?' · '+e.category:' · On credit')),
-        amount:Math.abs(+e.amount||0),sign:e.kind==='settle'?-1:0};
+        title:e.kind==='settle'?`Settlement${e.mode?' ('+e.mode+')':''}`:e.kind==='refund'?`Refund · ${e.description||e.category||'returned item'}`:(e.description||e.category||'Credit purchase'),
+        sub:dateLabel(e.date)+(e.kind==='settle'?(aName(e.account_id)?' · '+aName(e.account_id):''):e.kind==='refund'?' · Against credit due':(e.category?' · '+e.category:' · On credit')),
+        amount:Math.abs(+e.amount||0),sign:e.kind==='expense'?0:1};
       return rowHTML(it)+`<p class="runbal">Balance due after: ${fmt(r.running)}</p>`;}).join('')}
   </div>`;
 }
 function downloadHVendorStatement(kind){
   const name=SEL_HVENDOR; if(!name)return;
   const rows=hVendorRows(name);
-  const taken=rows.filter(r=>r.obj.kind!=='settle').reduce((s,r)=>s+(+r.obj.amount||0),0);
-  const settled=rows.filter(r=>r.obj.kind==='settle').reduce((s,r)=>s+(+r.obj.amount||0),0);
+  const taken=rows.filter(r=>r.obj.kind==='expense').reduce((s,r)=>s+(+r.obj.amount||0),0);
+  const settled=rows.filter(r=>r.obj.kind!=='expense').reduce((s,r)=>s+(+r.obj.amount||0),0);
   const due=taken-settled;
   const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   let blob, filename;
@@ -777,14 +817,14 @@ function downloadHVendorStatement(kind){
     const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
     const lines=[['Date','Details','Taken','Settled','Balance due'].join(',')];
     for(const r of rows){const e=r.obj;
-      lines.push([e.date,q(e.kind==='settle'?'Settlement':(e.description||e.category||'Credit purchase')),
-        e.kind==='settle'?'':(+e.amount||0),e.kind==='settle'?(+e.amount||0):'',r.running].join(','));}
+      lines.push([e.date,q(e.kind==='settle'?'Settlement':e.kind==='refund'?'Refund · '+(e.description||e.category||'returned item'):(e.description||e.category||'Credit purchase')),
+        e.kind==='expense'?(+e.amount||0):'',e.kind==='expense'?'':(+e.amount||0),r.running].join(','));}
     lines.push(['',q('Totals'),taken,settled,due].join(','));
     blob=new Blob([lines.join('\n')],{type:'text/csv'});
     filename=name.replace(/[^\w-]+/g,'-')+'-statement.csv';
   }else{
-    const body=rows.map(r=>{const e=r.obj;return e.kind==='settle'
-      ?`<tr><td>${dateLabel(e.date)}</td><td>Settlement${e.mode?' ('+esc(e.mode)+')':''}</td><td></td><td style="text-align:right">${fmt(e.amount)}</td><td style="text-align:right">${fmt(r.running)}</td></tr>`
+    const body=rows.map(r=>{const e=r.obj;return e.kind!=='expense'
+      ?`<tr><td>${dateLabel(e.date)}</td><td>${e.kind==='refund'?'Refund · '+esc(e.description||e.category||'returned item'):'Settlement'+(e.mode?' ('+esc(e.mode)+')':'')}</td><td></td><td style="text-align:right">${fmt(e.amount)}</td><td style="text-align:right">${fmt(r.running)}</td></tr>`
       :`<tr><td>${dateLabel(e.date)}</td><td>${esc(e.description||e.category||'Credit purchase')}${e.category?' · '+esc(e.category):''}</td><td style="text-align:right">${fmt(e.amount)}</td><td></td><td style="text-align:right">${fmt(r.running)}</td></tr>`;}).join('');
     const html=`<!doctype html><html><head><meta charset="utf-8"><title>${esc(name)} statement</title>
       <style>body{font-family:sans-serif;padding:24px;color:#14201e}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:8px;text-align:left}h1{margin-bottom:4px}</style></head>
@@ -842,6 +882,7 @@ function renderConstruction(){
   const T=totalsAt(null), c=D.construction, budget=+c.budget||0, area=+c.area||0, spent=T.purchased;
   const pct=budget?Math.round(100*spent/budget):0;
   const catMap={};PURCHASES.forEach(p=>{const k=purchaseCat(p);catMap[k]=(catMap[k]||0)+(+p.amount||0);});
+  RETURNS.forEach(r=>{const k=purchaseCat(r);catMap[k]=(catMap[k]||0)-(+r.amount||0);});
   const catBudgets=BUDGETS.filter(b=>b.scope==='construction');
   const catKeys=[...new Set([...Object.keys(catMap),...catBudgets.map(b=>b.category)])]
     .sort((a,b)=>(catMap[b]||0)-(catMap[a]||0));
@@ -883,6 +924,7 @@ function showVendor(id){SEL_VENDOR=id;renderVendor();show('vendor');}
 function vendorRows(vid){
   const items=[];
   for(const p of PURCHASES)if(p.vendor_id===vid)items.push({date:p.date,kind:'purchase',obj:p});
+  for(const r of RETURNS)if(r.vendor_id===vid)items.push({date:r.date,kind:'return',obj:r});
   for(const p of PAYMENTS)if(p.vendor_id===vid)items.push({date:p.date,kind:'payment',obj:p});
   items.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.obj.id-b.obj.id);
   let run=0;
@@ -904,6 +946,7 @@ function renderVendor(){
     <div class="grid2" style="margin-top:12px">
       <button class="btn" onclick="openForm('purchase',{vendor_id:${v.id}})">+ Purchase</button>
       <button class="btn-line" onclick="openForm('payment',{vendor_id:${v.id}})">+ Payment</button></div>
+    <button class="btn-line" style="width:100%;margin-top:8px" onclick="openForm('return',{vendor_id:${v.id}})">↩ Return item</button>
     <button class="btn-alt" style="width:100%;margin-top:8px" onclick="downloadStatement(${v.id})">⬇ Download statement (print to PDF)</button>
     <button class="btn-line" style="width:100%;margin-top:8px" onclick="openVendorEdit(${v.id})">✎ Edit vendor</button>
     ${v.due<0?`<button class="btn" style="width:100%;margin-top:8px" onclick="settleAdvance(${v.id})">✓ Record service of ${fmt(-v.due)} against advance</button>
@@ -913,7 +956,9 @@ function renderVendor(){
     [...rows].reverse().map(r=>{
       const it=r.kind==='purchase'
         ?{txn:'purchase',id:r.obj.id,date:r.obj.date,title:`${r.obj.item||'Purchase'}${r.obj.qty!=null&&r.obj.qty!==''?` (${r.obj.qty} ${r.obj.unit||''} @ ${fmt(r.obj.rate)})`:''}${r.obj.bill_no?' · Bill '+r.obj.bill_no:''}`,sub:dateLabel(r.obj.date),amount:+r.obj.amount||0,sign:0}
-        :{txn:'payment',id:r.obj.id,date:r.obj.date,title:`Payment${r.obj.mode?' ('+r.obj.mode+')':''}`,sub:dateLabel(r.obj.date)+(aName(r.obj.account_id)?' · '+aName(r.obj.account_id):''),amount:+r.obj.amount||0,sign:-1};
+        :r.kind==='return'
+        ?{txn:'return',id:r.obj.id,date:r.obj.date,title:`Return · ${r.obj.item||'item'}${r.obj.qty!=null&&r.obj.qty!==''?` (${r.obj.qty} ${r.obj.unit||''} @ ${fmt(r.obj.rate)})`:''}${r.obj.bill_no?' · Bill '+r.obj.bill_no:''}`,sub:dateLabel(r.obj.date)+' · '+(r.obj.refund_account_id?'Refund to '+aName(r.obj.refund_account_id):'Adjusted against due'),amount:+r.obj.amount||0,sign:1}
+        :{txn:'payment',id:r.obj.id,date:r.obj.date,title:`${+r.obj.amount<0?'Refund received':'Payment'}${r.obj.mode?' ('+r.obj.mode+')':''}`,sub:dateLabel(r.obj.date)+(aName(r.obj.account_id)?' · '+aName(r.obj.account_id):'')+(r.obj.notes?' · '+r.obj.notes:''),amount:+r.obj.amount||0,sign:+r.obj.amount<0?1:-1};
       return rowHTML(it)+`<p class="runbal">Balance due after: ${fmt(r.running)}</p>`;}).join('')}
   </div>`;
 }
@@ -923,7 +968,9 @@ function downloadStatement(vid){
   const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const body=rows.map(r=>r.kind==='purchase'
     ?`<tr><td>${dateLabel(r.obj.date)}</td><td>${esc(r.obj.item)}${r.obj.qty!=null&&r.obj.qty!==''?` (${r.obj.qty} ${esc(r.obj.unit)} @ ${fmt(r.obj.rate)})`:''}${r.obj.bill_no?' · Bill '+esc(r.obj.bill_no):''}</td><td style="text-align:right">${fmt(r.obj.amount)}</td><td></td><td style="text-align:right">${fmt(r.running)}</td></tr>`
-    :`<tr><td>${dateLabel(r.obj.date)}</td><td>Payment${r.obj.mode?' ('+esc(r.obj.mode)+')':''}</td><td></td><td style="text-align:right">${fmt(r.obj.amount)}</td><td style="text-align:right">${fmt(r.running)}</td></tr>`).join('');
+    :r.kind==='return'
+    ?`<tr><td>${dateLabel(r.obj.date)}</td><td>Return · ${esc(r.obj.item)}${r.obj.qty!=null&&r.obj.qty!==''?` (${r.obj.qty} ${esc(r.obj.unit)} @ ${fmt(r.obj.rate)})`:''}${r.obj.bill_no?' · Bill '+esc(r.obj.bill_no):''}</td><td style="text-align:right">−${fmt(r.obj.amount)}</td><td></td><td style="text-align:right">${fmt(r.running)}</td></tr>`
+    :`<tr><td>${dateLabel(r.obj.date)}</td><td>${+r.obj.amount<0?'Refund received':'Payment'}${r.obj.mode?' ('+esc(r.obj.mode)+')':''}${r.obj.notes?' · '+esc(r.obj.notes):''}</td><td></td><td style="text-align:right">${fmt(r.obj.amount)}</td><td style="text-align:right">${fmt(r.running)}</td></tr>`).join('');
   const html=`<!doctype html><html><head><meta charset="utf-8"><title>${esc(v.name)} statement</title>
     <style>body{font-family:sans-serif;padding:24px;color:#14201e}table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:8px;text-align:left}h1{margin-bottom:4px}</style></head>
     <body><h1>${esc(v.name)}</h1><p>${esc(projectName)} · ${esc(v.type||'')}${v.phone?' · '+esc(v.phone):''}<br>Statement as of ${dateLabel(today())}</p>
@@ -989,7 +1036,7 @@ function renderAccount(){
     [...rows].reverse().map(r=>{
       const it=r.kind==='entry'
         ?{txn:'entry',id:r.obj.id,title:entryTitle(r.obj),sub:entrySub(r.obj),amount:Math.abs(+r.obj.amount||0),sign:r.delta>0?1:r.delta<0?-1:0}
-        :{txn:'payment',id:r.obj.id,title:'Payment · '+vName(r.obj.vendor_id),sub:dateLabel(r.obj.date)+(r.obj.mode?' · '+r.obj.mode:''),amount:Math.abs(+r.obj.amount||0),sign:-1};
+        :{txn:'payment',id:r.obj.id,title:(+r.obj.amount<0?'Refund received · ':'Payment · ')+vName(r.obj.vendor_id),sub:dateLabel(r.obj.date)+(r.obj.mode?' · '+r.obj.mode:'')+(r.obj.notes?' · '+r.obj.notes:''),amount:Math.abs(+r.obj.amount||0),sign:r.delta>0?1:r.delta<0?-1:0};
       return rowHTML(it)+`<p class="runbal">Balance after: ${fmt(r.running)}</p>`;}).join('')}
   </div>`;
 }
@@ -1132,17 +1179,19 @@ function guessMaterialRaw(item){
 const qtyFmt=n=>{const v=Math.round((+n||0)*10)/10;return v.toLocaleString('en-IN',{maximumFractionDigits:1});};
 function materialAgg(){
   const map={};
-  PURCHASES.forEach(p=>{
+  const add=(p,sign)=>{
     const mat=p.material||guessMaterial(p.item);
     const m=map[mat]||(map[mat]={material:mat,amount:0,count:0,units:{},items:{}});
-    m.amount+=+p.amount||0; m.count++;
+    m.amount+=sign*(+p.amount||0); if(sign>0)m.count++;
     const unit=(p.unit||'').toLowerCase();
-    if(unit&&unit!=='lot'&&unit!=='other')m.units[unit]=(m.units[unit]||0)+(+p.qty||0);
+    if(unit&&unit!=='lot'&&unit!=='other')m.units[unit]=(m.units[unit]||0)+sign*(+p.qty||0);
     const key=(p.item||'Item').trim();
     const it=m.items[key]||(m.items[key]={item:key,amount:0,units:{},count:0});
-    it.amount+=+p.amount||0; it.count++;
-    if(unit&&unit!=='lot'&&unit!=='other')it.units[unit]=(it.units[unit]||0)+(+p.qty||0);
-  });
+    it.amount+=sign*(+p.amount||0); if(sign>0)it.count++;
+    if(unit&&unit!=='lot'&&unit!=='other')it.units[unit]=(it.units[unit]||0)+sign*(+p.qty||0);
+  };
+  PURCHASES.forEach(p=>add(p,1));
+  RETURNS.forEach(r=>add(r,-1));
   return Object.values(map).sort((a,b)=>b.amount-a.amount);
 }
 const unitsLine=u=>Object.entries(u).map(([unit,q])=>`${qtyFmt(q)} ${unit}`).join(' + ');
@@ -1247,6 +1296,10 @@ async function catRename(scope,idx){
     for(const p of PURCHASES){
       if(!p.material&&guessMaterialRaw(p.item)===old)
         await api('/api/purchases/'+p.id,{method:'PUT',body:JSON.stringify({material:name})});
+    }
+    for(const r of RETURNS){
+      if(!r.material&&guessMaterialRaw(r.item)===old)
+        await api('/api/returns/'+r.id,{method:'PUT',body:JSON.stringify({material:name})});
     }
   }
   load();
@@ -1373,13 +1426,16 @@ function renderSearchResults(){
   const items=[];
   for(const e of ENTRIES){const title=entryTitle(e);
     if(`${title} ${e.category||''} ${e.notes||''}`.toLowerCase().includes(q)||amtHit(e.amount))
-      items.push({date:e.date,id:e.id,ord:2,title,sub:entrySub(e),amount:+e.amount||0,sign:entrySign(e)});}
+      items.push({date:e.date,id:e.id,ord:2,txn:'entry',title,sub:entrySub(e),amount:+e.amount||0,sign:entrySign(e)});}
   for(const p of PURCHASES){
     if(`${p.item||''} ${vName(p.vendor_id)}`.toLowerCase().includes(q)||amtHit(p.amount))
-      items.push({date:p.date,id:p.id,ord:1,title:`${p.item||'Purchase'} · ${vName(p.vendor_id)}`,sub:dateLabel(p.date),amount:+p.amount||0,sign:0});}
+      items.push({date:p.date,id:p.id,ord:1,txn:'purchase',title:`${p.item||'Purchase'} · ${vName(p.vendor_id)}`,sub:dateLabel(p.date),amount:+p.amount||0,sign:0});}
+  for(const r of RETURNS){
+    if(`return ${r.item||''} ${vName(r.vendor_id)}`.toLowerCase().includes(q)||amtHit(r.amount))
+      items.push({date:r.date,id:r.id,ord:1,txn:'return',title:`Return · ${r.item||'item'} · ${vName(r.vendor_id)}`,sub:dateLabel(r.date),amount:+r.amount||0,sign:1});}
   for(const p of PAYMENTS){
     if(vName(p.vendor_id).toLowerCase().includes(q)||amtHit(p.amount))
-      items.push({date:p.date,id:p.id,ord:3,title:'Payment · '+vName(p.vendor_id),sub:dateLabel(p.date),amount:+p.amount||0,sign:-1});}
+      items.push({date:p.date,id:p.id,ord:3,txn:'payment',title:(+p.amount<0?'Refund received · ':'Payment · ')+vName(p.vendor_id),sub:dateLabel(p.date)+(p.notes?' · '+p.notes:''),amount:+p.amount||0,sign:+p.amount<0?1:-1});}
   for(const u of UDHAAR){
     if((u.person||'').toLowerCase().includes(q)||amtHit(u.amount))
       items.push({date:u.date,id:u.id,ord:4,title:`${UDHAAR_LABEL[u.direction]||''} ${u.person}`,sub:dateLabel(u.date),amount:+u.amount||0,sign:(u.direction==='returned'||u.direction==='taken')?1:-1});}
@@ -1402,7 +1458,8 @@ function renderReports(){
   if(REP_FY===null)REP_FY=curFy;
   const range={start:REP_FY+'-04-01',end:(REP_FY+1)+'-04-01'};
   const flow=moneyFlow(range);
-  const purchased=PURCHASES.filter(p=>inRange(p.date,range)).reduce((s,p)=>s+(+p.amount||0),0);
+  const purchased=PURCHASES.filter(p=>inRange(p.date,range)).reduce((s,p)=>s+(+p.amount||0),0)
+    -RETURNS.filter(r=>inRange(r.date,range)).reduce((s,r)=>s+(+r.amount||0),0);
   const cats=catTotals(range).slice(0,6);
   $('#view-reports').innerHTML=`
   <button class="back" onclick="show('more')">← More</button>
@@ -1425,6 +1482,7 @@ function renderReports(){
     <a class="expbtn" href="/api/export.csv?module=vendors">⬇ Vendors &amp; dues (CSV)</a>
     <a class="expbtn" href="/api/export.csv?module=purchases">⬇ Purchases (CSV)</a>
     <a class="expbtn" href="/api/export.csv?module=payments">⬇ Payments (CSV)</a>
+    <a class="expbtn" href="/api/export.csv?module=returns">⬇ Returns (CSV)</a>
     <a class="expbtn" href="/api/export.csv?module=investments">⬇ Investments (CSV)</a>
     <a class="expbtn" href="/api/export.csv?module=assets">⬇ Assets (CSV)</a>
     <a class="expbtn" href="/api/export.csv?module=loans">⬇ Loans (CSV)</a>
@@ -1462,6 +1520,7 @@ async function importBackup(input){
 }
 /* ================= ADD DIALOG ================= */
 const accOpts=()=>(D&&D.accounts||[]).filter(a=>['Savings','Current','Cash','Credit Card'].includes(a.type)).map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
+const spendableAccOpts=()=>(D&&D.accounts||[]).filter(a=>['Savings','Current','Cash'].includes(a.type)).map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
 const allAccOpts=()=>(D&&D.accounts||[]).map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
 const vendorOpts=()=>(D&&D.vendors||[]).map(v=>`<option value="${v.id}">${v.name}</option>`).join('');
 const vendorNameOpts=()=>[...new Set([...(D&&D.vendors||[]).map(v=>v.name),
@@ -1502,7 +1561,8 @@ async function saveNewVendor(btn){
 }
 let ADD_TYPE='expense', ADD_PRESET={};
 const TITLES={expense:'Daily Expense',money_in:'Money In',transfer:'Transfer (own accounts)',adjustment:'Adjustment',
-  purchase:'Construction Purchase',bill:'Construction Bill (multi-item)',payment:'Construction Payment',account:'Bank / Cash Account',vendor:'Vendor',
+  purchase:'Construction Purchase',bill:'Construction Bill (multi-item)',payment:'Construction Payment',
+  return:'Construction Return',refund:'Expense Refund',account:'Bank / Cash Account',vendor:'Vendor',
   investment:'Investment',asset:'Asset',loan:'Loan',udhaar:'Udhaar Entry',recurring:'Recurring Item',budget:'Set Budget'};
 const F=()=>({
  expense:`<label><span class="lb">Date</span><input name="date" type="date" value="${today()}"></label><label><span class="lb">Description</span><input name="description" required></label>
@@ -1548,6 +1608,31 @@ const F=()=>({
    <label><span class="lb">Mode</span><select name="mode">${catOpts(MODES)}</select></label>
    <label><span class="lb">For what (optional)</span><input name="notes" placeholder="e.g. Mistri weekly payment"></label>
    <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px"><input type="checkbox" name="service" style="width:auto;margin:2px 0 0"> <span><b>Service already done — no purchase bill</b><br><span class="muted">For mistri/labour type vendors. Records a matching service entry so no false advance/due shows.</span></span></label>`,
+ return:`<label><span class="lb">Date</span><input name="date" type="date" value="${today()}"></label><label><span class="lb">Vendor</span><select name="vendor_id">${vendorOpts()}</select></label>
+   ${newVendorHTML()}
+   <label><span class="lb">Item returned</span><input name="item" required placeholder="e.g. Cement" oninput="const s=this.form.querySelector('select[name=material]');if(s)s.value=guessMaterial(this.value)"></label>
+   <label><span class="lb">Material (for overall usage)</span><select name="material">${catOpts([...new Set(['Other',...MATERIALS])],MATERIALS.includes('Other')?'Other':MATERIALS[0])}</select></label>
+   <label><span class="lb">Qty returned</span><input name="qty" type="number" step="0.01" required oninput="recalcReturn(this.form)"></label>
+   <label><span class="lb">Unit</span><select name="unit">${catOpts([...new Set(['bags',...UNITS])],UNITS.includes('bags')?'bags':UNITS[0])}</select></label>
+   <label><span class="lb">Rate ₹</span><input name="rate" type="number" step="0.01" required oninput="recalcReturn(this.form)"></label>
+   <div style="display:flex;justify-content:space-between;font-size:16px;margin:2px 0 12px"><span class="muted" style="font-weight:700">Return amount</span><b id="returnAmt">₹0</b></div>
+   <label><span class="lb">Bill No</span><input name="bill_no"></label>
+   <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px"><input type="checkbox" name="refund_received" style="width:auto;margin:2px 0 0" onchange="document.getElementById('refundWrap').classList.toggle('hidden',!this.checked)"> <span><b>Refund received</b><br><span class="muted">Vendor gave money back — it goes into the account below. Unticked = adjusted against vendor due only.</span></span></label>
+   <div id="refundWrap" class="hidden">
+   <label><span class="lb">Refund To</span><select name="refund_account_id">${spendableAccOpts()}</select></label>
+   <label><span class="lb">Mode</span><select name="refund_mode">${catOpts(MODES,'Cash')}</select></label>
+   </div>
+   <label><span class="lb">Notes</span><input name="notes"></label>`,
+ refund:`<label><span class="lb">Date</span><input name="date" type="date" value="${today()}"></label><label><span class="lb">Description</span><input name="description" required placeholder="e.g. Returned ration items"></label>
+   <label><span class="lb">Vendor (optional)</span><input name="vendor" list="vendorNames" placeholder="Shop or person name"><datalist id="vendorNames">${vendorNameOpts()}</datalist></label>
+   <label><span class="lb">Category</span><select name="category">${catOpts(DAILY_CATS)}</select></label>
+   <label><span class="lb">Amount ₹</span><input name="amount" type="number" step="0.01" required></label>
+   <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px"><input type="checkbox" name="credit" style="width:auto;margin:2px 0 0" onchange="document.getElementById('refundToWrap').classList.toggle('hidden',this.checked)"> <span><b>Against credit vendor due</b><br><span class="muted">Bought on credit and returned — reduces that vendor's due, no money moves. Vendor name required.</span></span></label>
+   <div id="refundToWrap">
+   <label><span class="lb">Refund To</span><select name="account_id">${spendableAccOpts()}</select></label>
+   <label><span class="lb">Mode</span><select name="mode">${catOpts(MODES,'Cash')}</select></label>
+   </div>
+   <label><span class="lb">Notes</span><input name="notes"></label>`,
  account:`<label><span class="lb">Account Name</span><input name="name" required placeholder="HDFC Savings / Cash"></label><label><span class="lb">Bank</span><input name="bank"></label>
    <label><span class="lb">Type</span><select name="type"><option>Savings</option><option>Current</option><option>Cash</option><option>FD</option><option>RD</option><option>Credit Card</option></select></label>
    <label><span class="lb">Last 4 digits</span><input name="last4" maxlength="4"></label>
@@ -1595,6 +1680,12 @@ function billLineInput(el){
   const sel=line.querySelector('.bl-material');
   if(sel)sel.value=guessMaterial(el.value);
 }
+function recalcReturn(form){
+  if(!form)return;
+  const qty=parseFloat(form.querySelector('input[name=qty]').value)||0;
+  const rate=parseFloat(form.querySelector('input[name=rate]').value)||0;
+  const el=document.getElementById('returnAmt'); if(el)el.textContent=fmt(qty*rate);
+}
 function recalcBill(){
   let total=0;
   document.querySelectorAll('#billLines .bill-line').forEach(line=>{
@@ -1630,6 +1721,8 @@ function openChooser(){
     chooserRow('Construction Purchase','Bill from vendor, adds to due',"openForm('purchase')")+
     chooserRow('Construction Bill (multi-item)','Many items, one bill — steel sizes etc.',"openForm('bill')")+
     chooserRow('Construction Payment','Pay vendor, deducts account',"openForm('payment')")+
+    chooserRow('Construction Return','Returned items — due reduces, refund optional',"openForm('return')")+
+    chooserRow('Expense Refund','Money back on a daily expense',"openForm('refund')")+
     chooserRow('Transfer','Bank → cash / bank / card',"openForm('transfer')")+
     chooserRow('Udhaar Given','Money given to a person',"openForm('udhaar',{direction:'given'})")+
     chooserRow('Udhaar Returned','Person returned your money',"openForm('udhaar',{direction:'returned'})")+
@@ -1703,6 +1796,28 @@ async function saveAdd(t){
       data.credit=1; data.account_id=null; data.mode=null;
     }else data.credit=0;
   }
+  if(t==='refund'){
+    if(data.credit){
+      if(!(data.vendor||'').trim()){alert('Enter the vendor name — this refund reduces that vendor\'s credit due.');return;}
+      data.credit=1; data.account_id=null; data.mode=null;
+    }else{
+      data.credit=0;
+      if(!data.account_id){alert('Pick the account the refund went into.');return;}
+      data.account_id=+data.account_id;
+    }
+    if(data.vendor)data.vendor=data.vendor.trim()||null;
+  }
+  if(t==='return'){
+    if(!data.vendor_id){alert('Pick a vendor first (or add a new one).');return;}
+    if(!(data.item||'').trim()||!(+data.qty>0)||!(+data.rate>0)){
+      alert('Return needs item, qty and rate.');return;}
+    data.vendor_id=+data.vendor_id;
+    if(data.refund_received){
+      if(!data.refund_account_id){alert('Pick the account the refund went into.');return;}
+      data.refund_account_id=+data.refund_account_id;
+    }else{data.refund_account_id=null;data.refund_mode=null;}
+    delete data.refund_received;
+  }
   if(t==='recurring'){data.active=1;data.account_id=data.account_id?+data.account_id:null;if(!data.day)data.day=1;}
   const photo=await uploadPhoto(); if(photo) data.photo=photo;
   const dup = t==='payment' && PAYMENTS.some(p=>+p.vendor_id===+data.vendor_id && +p.amount===+data.amount && p.date===data.date);
@@ -1718,6 +1833,7 @@ async function saveAdd(t){
   const routes={expense:['/api/entries',{kind:'expense'}],money_in:['/api/entries',{kind:'money_in'}],
     transfer:['/api/entries',{kind:'transfer'}],adjustment:['/api/entries',{kind:'adjustment'}],
     purchase:['/api/purchases',{}],payment:['/api/payments',{}],
+    return:['/api/returns',{}],refund:['/api/entries',{kind:'refund'}],
     account:['/api/accounts',{}],vendor:['/api/vendors',{}],investment:['/api/investments',{}],
     asset:['/api/assets',{}],loan:['/api/loans',{}],udhaar:['/api/udhaar',{}],recurring:['/api/recurring',{}]};
   const [url,extra]=routes[t];

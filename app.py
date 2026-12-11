@@ -50,6 +50,11 @@ CREATE TABLE IF NOT EXISTS purchases(
 CREATE TABLE IF NOT EXISTS payments(
   id INTEGER PRIMARY KEY, vendor_id INTEGER, date TEXT, amount REAL,
   account_id INTEGER, mode TEXT, notes TEXT);
+CREATE TABLE IF NOT EXISTS returns(
+  id INTEGER PRIMARY KEY, vendor_id INTEGER, date TEXT, item TEXT,
+  qty REAL, unit TEXT, rate REAL, amount REAL, bill_no TEXT,
+  material TEXT, refund_account_id INTEGER, refund_mode TEXT,
+  payment_id INTEGER, notes TEXT);
 CREATE TABLE IF NOT EXISTS investments(
   id INTEGER PRIMARY KEY, type TEXT, name TEXT, invested REAL,
   current_value REAL, updated_at TEXT DEFAULT (date('now')));
@@ -118,18 +123,20 @@ def account_balance(acc):
     adj = q("SELECT SUM(amount) FROM entries WHERE kind='adjustment' AND account_id=?", (aid,))
     spent = q("SELECT SUM(amount) FROM entries WHERE kind='expense' AND account_id=?", (aid,))
     settled = q("SELECT SUM(amount) FROM entries WHERE kind='settle' AND account_id=?", (aid,))
+    refunded = q("SELECT SUM(amount) FROM entries WHERE kind='refund' AND account_id=?", (aid,))
     paid = q("SELECT SUM(amount) FROM payments WHERE account_id=?", (aid,))
     t_out = q("SELECT SUM(amount) FROM entries WHERE kind='transfer' AND account_id=?", (aid,))
     t_in = q("SELECT SUM(amount) FROM entries WHERE kind='transfer' AND to_account_id=?", (aid,))
     opening = acc["opening_balance"] or 0
     if acc["type"] == "Credit Card":  # balance = due
-        return opening + spent + settled - t_in
-    return opening + money_in + adj - spent - settled - paid - t_out + t_in
+        return opening + spent + settled - refunded - t_in
+    return opening + money_in + adj - spent - settled + refunded - paid - t_out + t_in
 
 
 def vendor_totals(vid):
     q = lambda sql: db().execute(sql, (vid,)).fetchone()[0] or 0  # noqa: E731
-    purchased = q("SELECT SUM(amount) FROM purchases WHERE vendor_id=?")
+    purchased = (q("SELECT SUM(amount) FROM purchases WHERE vendor_id=?")
+                 - q("SELECT SUM(amount) FROM returns WHERE vendor_id=?"))
     paid = q("SELECT SUM(amount) FROM payments WHERE vendor_id=?")
     return {"purchased": purchased, "paid": paid, "due": purchased - paid}
 
@@ -377,6 +384,86 @@ def payment_delete(rid):
     return jsonify({"ok": True})
 
 
+# ---------------------------------------------------------------- returns
+# A return reduces net purchased (vendor due). If the vendor refunds money,
+# a linked NEGATIVE payment is created: due maths stay correct and the
+# refund account balance increases through the normal payment ledger.
+RETURN_COLS = ["vendor_id", "date", "item", "qty", "unit", "rate", "amount",
+               "bill_no", "material", "refund_account_id", "refund_mode",
+               "payment_id", "notes"]
+
+
+def _sync_return_payment(ret):
+    """Create/update/delete the linked negative payment for a return row."""
+    pid = ret.get("payment_id")
+    if ret.get("refund_account_id"):
+        vals = (ret["vendor_id"], ret["date"], -(ret["amount"] or 0),
+                ret["refund_account_id"], ret.get("refund_mode"),
+                "Refund · " + (ret.get("item") or "returned item"))
+        if pid:
+            db().execute(
+                "UPDATE payments SET vendor_id=?,date=?,amount=?,account_id=?,"
+                "mode=?,notes=? WHERE id=?", vals + (pid,))
+        else:
+            cur = db().execute(
+                "INSERT INTO payments(vendor_id,date,amount,account_id,mode,notes)"
+                " VALUES(?,?,?,?,?,?)", vals)
+            ret["payment_id"] = cur.lastrowid
+    elif pid:
+        db().execute("DELETE FROM payments WHERE id=?", (pid,))
+        ret["payment_id"] = None
+    return ret
+
+
+@app.get("/api/returns")
+@login_required
+def return_list():
+    return jsonify(rows("SELECT * FROM returns ORDER BY date DESC, id DESC"))
+
+
+@app.post("/api/returns")
+@login_required
+def return_create():
+    d = request.json or {}
+    ret = {c: d.get(c) for c in RETURN_COLS}
+    ret["amount"] = (ret.get("qty") or 0) * (ret.get("rate") or 0)
+    ret["payment_id"] = None
+    ret = _sync_return_payment(ret)
+    cur = db().execute(
+        f"INSERT INTO returns({','.join(RETURN_COLS)})"
+        f" VALUES({','.join('?' * len(RETURN_COLS))})",
+        [ret.get(c) for c in RETURN_COLS])
+    db().commit()
+    return jsonify(one("SELECT * FROM returns WHERE id=?", (cur.lastrowid,))), 201
+
+
+@app.put("/api/returns/<int:rid>")
+@login_required
+def return_update(rid):
+    d = request.json or {}
+    cur = one("SELECT * FROM returns WHERE id=?", (rid,))
+    if not cur:
+        return jsonify({"error": "not found"}), 404
+    merged = {**cur, **{k: d[k] for k in d if k in cur and k not in ("id", "payment_id")}}
+    merged["amount"] = (merged.get("qty") or 0) * (merged.get("rate") or 0)
+    merged = _sync_return_payment(merged)
+    db().execute(f"UPDATE returns SET {', '.join(c + '=?' for c in RETURN_COLS)} WHERE id=?",
+                 [merged.get(c) for c in RETURN_COLS] + [rid])
+    db().commit()
+    return jsonify(one("SELECT * FROM returns WHERE id=?", (rid,)))
+
+
+@app.delete("/api/returns/<int:rid>")
+@login_required
+def return_delete(rid):
+    cur = one("SELECT * FROM returns WHERE id=?", (rid,))
+    if cur and cur.get("payment_id"):
+        db().execute("DELETE FROM payments WHERE id=?", (cur["payment_id"],))
+    db().execute("DELETE FROM returns WHERE id=?", (rid,))
+    db().commit()
+    return jsonify({"ok": True})
+
+
 # ---------------------------------------------------------------- udhaar / budgets / settings
 @app.get("/api/udhaar")
 @login_required
@@ -509,15 +596,17 @@ def categories_rename():
     cats = [new if c == old else c for c in cats]
     save_categories(scope, cats)
     if scope == "daily":
-        db().execute("UPDATE entries SET category=? WHERE category=? AND kind='expense'", (new, old))
+        db().execute("UPDATE entries SET category=? WHERE category=? AND kind IN ('expense','refund')", (new, old))
         db().execute("UPDATE recurring SET category=? WHERE category=?", (new, old))
         db().execute("UPDATE budgets SET category=? WHERE category=? AND scope='daily'", (new, old))
     elif scope == "income":
         db().execute("UPDATE entries SET category=? WHERE category=? AND kind='money_in'", (new, old))
     elif scope == "material":
         db().execute("UPDATE purchases SET material=? WHERE material=?", (new, old))
+        db().execute("UPDATE returns SET material=? WHERE material=?", (new, old))
     elif scope == "unit":
         db().execute("UPDATE purchases SET unit=? WHERE unit=?", (new, old))
+        db().execute("UPDATE returns SET unit=? WHERE unit=?", (new, old))
     else:
         db().execute("UPDATE vendors SET type=? WHERE type=?", (new, old))
         db().execute("UPDATE budgets SET category=? WHERE category=? AND scope='construction'", (new, old))
@@ -578,7 +667,8 @@ def dashboard():
     household = {}
     for r in rows("SELECT vendor, kind, SUM(amount) s, MIN(date) oldest FROM entries "
                   "WHERE vendor IS NOT NULL AND vendor != '' "
-                  "AND ((kind='expense' AND credit=1) OR kind='settle') "
+                  "AND ((kind='expense' AND credit=1) OR kind='settle' "
+                  "OR (kind='refund' AND credit=1)) "
                   "GROUP BY vendor, kind"):
         h = household.setdefault(r["vendor"], {"vendor": r["vendor"],
                                                "credit_total": 0, "settled": 0,
@@ -586,8 +676,8 @@ def dashboard():
         if r["kind"] == "expense":
             h["credit_total"] = r["s"] or 0
             h["oldest"] = r["oldest"]
-        else:
-            h["settled"] = r["s"] or 0
+        else:  # settle + credit refund both reduce the due
+            h["settled"] += r["s"] or 0
     household_vendors = sorted(
         ({**h, "due": h["credit_total"] - h["settled"]} for h in household.values()),
         key=lambda h: -h["due"])
@@ -600,12 +690,15 @@ def dashboard():
     st = {r["key"]: r["value"] for r in rows("SELECT * FROM settings")}
     c_budget = float(st.get("construction_budget") or 0)
     c_area = float(st.get("builtup_area") or 0)
-    c_spent = sum(p["amount"] or 0 for p in rows("SELECT amount FROM purchases"))
+    c_spent = (sum(p["amount"] or 0 for p in rows("SELECT amount FROM purchases"))
+               - sum(r["amount"] or 0 for r in rows("SELECT amount FROM returns")))
     stages = rows("SELECT stage, SUM(amount) s FROM purchases GROUP BY stage ORDER BY s DESC")
 
     m = lambda sql: db().execute(sql).fetchone()[0] or 0  # noqa: E731
-    month_out = m("SELECT SUM(amount) FROM entries WHERE kind='expense' "
-                  "AND strftime('%Y-%m',date)=strftime('%Y-%m','now')")
+    month_out = (m("SELECT SUM(amount) FROM entries WHERE kind='expense' "
+                   "AND strftime('%Y-%m',date)=strftime('%Y-%m','now')")
+                 - m("SELECT SUM(amount) FROM entries WHERE kind='refund' "
+                     "AND strftime('%Y-%m',date)=strftime('%Y-%m','now')"))
     month_paid = m("SELECT SUM(amount) FROM payments "
                    "WHERE strftime('%Y-%m',date)=strftime('%Y-%m','now')")
     month_in = m("SELECT SUM(amount) FROM entries WHERE kind='money_in' "
@@ -632,6 +725,7 @@ def dashboard():
 
 # ---------------------------------------------------------------- export / backup
 EXPORTS = {"entries": "entries", "purchases": "purchases", "payments": "payments",
+           "returns": "returns",
            "accounts": "accounts", "investments": "investments", "vendors": "vendors",
            "assets": "assets", "loans": "loans", "udhaar": "udhaar"}
 
