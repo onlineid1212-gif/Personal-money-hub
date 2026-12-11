@@ -329,8 +329,11 @@ function moneyFlow(r){
     else if(e.kind==='expense'){if(e.category==='Bills/EMI')bills+=+e.amount||0;else daily+=+e.amount||0;}
     else if(e.kind==='refund'){if(e.category==='Bills/EMI')bills-=+e.amount||0;else daily-=+e.amount||0;}}
   for(const p of PAYMENTS){if(inRange(p.date,r))cp+=+p.amount||0;}
+  let cpur=0;
+  for(const p of PURCHASES){if(inRange(p.date,r))cpur+=+p.amount||0;}
+  for(const x of RETURNS){if(inRange(x.date,r))cpur-=+x.amount||0;}
   const out=daily+bills+cp;
-  return{income,daily,bills,constructionPaid:cp,out,saved:income-out};
+  return{income,daily,bills,constructionPaid:cp,constructionPurchased:cpur,out,saved:income-out};
 }
 function catTotals(r){
   const map={};
@@ -719,6 +722,7 @@ function renderHome(){
       <button class="tile" onclick="show('expenses')"><span class="tl">Bills / EMI</span><span class="tv">${fmt(flow.bills)}</span></button>
       <button class="tile" onclick="show('construction')"><span class="tl">Construction paid</span><span class="tv">${fmt(flow.constructionPaid)}</span></button>
     </div>
+    <button onclick="show('construction')" style="background:rgba(255,255,255,.12);border:none;border-radius:10px;color:#fff;width:100%;text-align:left;padding:8px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px">Construction purchased · ${range.label}: <b>${fmt(flow.constructionPurchased)}</b>${T.vendorDue>0?` · Vendor due now: <b>${fmt(T.vendorDue)}</b>`:''}<br><span style="color:#bfe3dd;font-weight:500">Overall expense counts construction when paid, not when purchased.</span></button>
     <div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">
       <span style="color:#bfe3dd;font-weight:600">Money in</span><b>${fmt(flow.income)}</b></div>
       <div class="bar"><i class="in" style="width:${Math.max(flow.income,flow.out)?Math.round(100*flow.income/Math.max(flow.income,flow.out)):0}%"></i></div></div>
@@ -956,6 +960,7 @@ function renderSummary(){
     ${srow('Daily / home expenses',fmt(flow.daily),'','expenses')}
     ${srow('Bills / EMI',fmt(flow.bills),'','expenses')}
     ${srow('Construction paid',fmt(flow.constructionPaid),'','construction')}
+    ${srow('Construction purchased (not in overall)',fmt(flow.constructionPurchased),'','construction')}
     ${srow('Saved (in − out)',fmt(flow.saved)+(flow.income>0?` (${Math.round(100*flow.saved/flow.income)}%)`:''),flow.saved>=0?'gain':'due')}
     </div></div>
   <div class="card"><div class="ctitle"><span>Out by category</span></div>
