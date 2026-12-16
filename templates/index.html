@@ -1116,9 +1116,10 @@ function renderBank(){
       <button class="btn-alt" onclick="openForm('adjustment')">Reconcile</button></div></div>
   ${D.accounts.length===0?`<div class="card">${emptyHTML('Add your savings, current, cash, FD/RD and credit card accounts. Balances then update automatically with every entry.','Add account',"openForm('account')")}</div>`:''}
   ${groups.filter(g=>g.list.length).map(g=>`<div class="card"><div class="ctitle"><span>${g.title}</span></div>
-    ${g.list.map(a=>`<button class="erow" onclick="showAccount(${a.id})"><span class="emain"><span class="etitle">${a.name}${a.last4?' ····'+a.last4:''}</span>
+    ${g.list.map(a=>`<div style="display:flex;align-items:center;gap:4px"><button class="erow" style="flex:1" onclick="showAccount(${a.id})"><span class="emain"><span class="etitle">${a.name}${a.last4?' ····'+a.last4:''}</span>
       <span class="esub">${a.type}${a.bank?' · '+a.bank:''}${a.maturity_date?' · Matures '+dateLabel(a.maturity_date):''}${a.interest_rate!=null&&a.interest_rate!==''?' · '+a.interest_rate+'%':''}</span></span>
-      <span class="eamt ${a.type==='Credit Card'&&a.balance>0?'red':a.balance<0?'red':''}">${fmt(a.balance)}${a.type==='Credit Card'?'<span class="cap">due</span>':''}</span><span class="chev">›</span></button>`).join('')}</div>`).join('')}`;
+      <span class="eamt ${a.type==='Credit Card'&&a.balance>0?'red':a.balance<0?'red':''}">${fmt(a.balance)}${a.type==='Credit Card'?'<span class="cap">due</span>':''}</span><span class="chev">›</span></button>
+      <button class="iconbtn" onclick="openAccountEdit(${a.id})" aria-label="Edit account">✎</button></div>`).join('')}</div>`).join('')}`;
 }
 
 /* ================= ACCOUNT DETAIL ================= */
@@ -1145,7 +1146,8 @@ function renderAccount(){
     <p class="muted" style="font-size:14px;margin:4px 0 0">${acc.type}${acc.bank?' · '+acc.bank:''}${acc.maturity_date?' · Matures '+dateLabel(acc.maturity_date):''}${acc.maturity_value?' · Maturity value '+fmt(acc.maturity_value):''}</p>
     <div class="lab" style="margin-top:14px">${acc.type==='Credit Card'?'Amount due':'Balance (auto-calculated)'}</div>
     <div class="big" style="margin-top:2px">${fmt(acc.balance)}</div>
-    <p class="muted" style="font-size:12px;margin:6px 0 0">Opening ${fmt(acc.opening_balance)}</p></div>
+    <p class="muted" style="font-size:12px;margin:6px 0 0">Opening ${fmt(acc.opening_balance)}</p>
+    <button class="btn-alt" style="margin-top:12px" onclick="openAccountEdit(${acc.id})">✎ Edit account / balance</button></div>
   <div class="card"><div class="ctitle"><span>Statement</span></div>
     ${rows.length===0?'<p class="muted" style="font-size:14px;margin:0">No entries for this account yet.</p>':
     [...rows].reverse().map(r=>{
@@ -1154,6 +1156,80 @@ function renderAccount(){
         :{txn:'payment',id:r.obj.id,title:(+r.obj.amount<0?'Refund received · ':'Payment · ')+vName(r.obj.vendor_id),sub:dateLabel(r.obj.date)+(r.obj.mode?' · '+r.obj.mode:'')+(r.obj.notes?' · '+r.obj.notes:''),amount:Math.abs(+r.obj.amount||0),sign:r.delta>0?1:r.delta<0?-1:0};
       return rowHTML(it)+`<p class="runbal">Balance after: ${fmt(r.running)}</p>`;}).join('')}
   </div>`;
+}
+
+/* ================= EDIT ACCOUNT / BALANCE ================= */
+let EDIT_ACC=null;
+function accEditMode(){
+  const m=document.querySelector('input[name=balmode]:checked')?.value||'start';
+  document.getElementById('accStartWrap').classList.toggle('hidden',m!=='start');
+  document.getElementById('accOnDateWrap').classList.toggle('hidden',m!=='ondate');
+  if(m==='ondate')accEditRecalc(true);
+}
+function accEditRecalc(prefill){
+  if(!EDIT_ACC)return;
+  const date=document.getElementById('accBalDate').value||today();
+  const computed=Math.round(accBalAt(EDIT_ACC,date)*100)/100;
+  const inp=document.getElementById('accBalActual');
+  if(prefill)inp.value=computed;
+  const actual=parseFloat(inp.value);
+  const diff=isNaN(actual)?0:Math.round((actual-computed)*100)/100;
+  document.getElementById('accBalInfo').innerHTML=
+    `App balance on ${dateLabel(date)}: <b>${fmt(computed)}</b>`+
+    (diff===0?'<br>No difference — nothing to adjust.':
+     `<br>Difference: <b>${diff>0?'+':'−'}${fmt(Math.abs(diff))}</b> — saved as an Adjustment entry on ${dateLabel(date)}, so history stays correct.`);
+}
+function openAccountEdit(id){
+  const acc=(D.accounts||[]).find(a=>a.id===id); if(!acc)return;
+  EDIT_ACC=acc;
+  const esc=v=>String(v??'').replace(/"/g,'&quot;');
+  $('#dlgTitle').textContent='Edit Account';
+  $('#dlgBody').innerHTML=`<form id="accEditForm" method="dialog">
+    <label><span class="lb">Account Name</span><input name="name" required value="${esc(acc.name)}"></label>
+    <label><span class="lb">Bank</span><input name="bank" value="${esc(acc.bank)}"></label>
+    <label><span class="lb">Type</span><select name="type">${['Savings','Current','Cash','FD','RD','Credit Card'].map(t=>`<option ${t===acc.type?'selected':''}>${t}</option>`).join('')}</select></label>
+    <label><span class="lb">Last 4 digits</span><input name="last4" maxlength="4" value="${esc(acc.last4)}"></label>
+    <div style="border:1px solid var(--border);border-radius:12px;padding:12px;margin:4px 0 12px">
+      <div class="lb" style="margin-bottom:8px">Balance</div>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;margin-bottom:8px"><input type="radio" name="balmode" value="start" checked style="width:auto;margin:2px 0 0" onchange="accEditMode()"> <span><b>Starting balance</b><br><span class="muted">Balance when you started using the app. Changing it shifts the whole history.</span></span></label>
+      <div id="accStartWrap"><label><span class="lb">Starting / Opening Balance ₹</span><input name="opening_balance" type="number" step="0.01" value="${+acc.opening_balance||0}"></label></div>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:8px 0"><input type="radio" name="balmode" value="ondate" style="width:auto;margin:2px 0 0" onchange="accEditMode()"> <span><b>Balance on a date</b><br><span class="muted">Type the real balance (today or any date) — difference becomes an Adjustment entry.</span></span></label>
+      <div id="accOnDateWrap" class="hidden">
+        <label><span class="lb">Date</span><input id="accBalDate" type="date" value="${today()}" onchange="accEditRecalc(true)"></label>
+        <label><span class="lb">${acc.type==='Credit Card'?'Actual amount due ₹':'Actual balance ₹'}</span><input id="accBalActual" type="number" step="0.01" oninput="accEditRecalc(false)"></label>
+        <p class="muted" id="accBalInfo" style="font-size:13px;margin:6px 0 0"></p>
+      </div>
+    </div>
+    <label><span class="lb">Interest % (FD/RD)</span><input name="interest_rate" type="number" step="0.01" value="${acc.interest_rate??''}"></label>
+    <label><span class="lb">Maturity Date (FD/RD)</span><input name="maturity_date" type="date" value="${esc(acc.maturity_date)}"></label>
+    <label><span class="lb">Maturity Value ₹ (FD/RD)</span><input name="maturity_value" type="number" step="0.01" value="${acc.maturity_value??''}"></label>
+    <button class="btn" type="submit" style="width:100%">Save changes</button></form>`;
+  $('#accEditForm').onsubmit=async ev=>{ev.preventDefault();
+    const f=new FormData($('#accEditForm'));
+    const mode=f.get('balmode')||'start';
+    const data={name:f.get('name'),bank:f.get('bank'),type:f.get('type'),last4:f.get('last4'),
+      interest_rate:f.get('interest_rate')===''?null:+f.get('interest_rate'),
+      maturity_date:f.get('maturity_date')||null,
+      maturity_value:f.get('maturity_value')===''?null:+f.get('maturity_value')};
+    if(mode==='start'){
+      data.opening_balance=+f.get('opening_balance')||0;
+      await api('/api/accounts/'+id,{method:'PUT',body:JSON.stringify(data)});
+    }else{
+      const date=document.getElementById('accBalDate').value||today();
+      const actual=parseFloat(document.getElementById('accBalActual').value);
+      if(isNaN(actual)){alert('Enter the actual balance.');return;}
+      const diff=Math.round((actual-accBalAt(acc,date))*100)/100;
+      if(acc.type==='Credit Card'||acc.type==='FD'||acc.type==='RD'){
+        data.opening_balance=Math.round(((+acc.opening_balance||0)+diff)*100)/100;
+        await api('/api/accounts/'+id,{method:'PUT',body:JSON.stringify(data)});
+      }else{
+        await api('/api/accounts/'+id,{method:'PUT',body:JSON.stringify(data)});
+        if(diff!==0)await api('/api/entries',{method:'POST',body:JSON.stringify(
+          {kind:'adjustment',date,description:'Balance set · '+dateLabel(date),amount:diff,account_id:id})});
+      }
+    }
+    addDlg.close(); load();};
+  openDlg();
 }
 
 /* ================= INVESTMENTS / ASSETS / LOANS ================= */
