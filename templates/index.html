@@ -836,6 +836,16 @@ function renderExpenses(){
       <span class="eamt ${h.due>0?'red':'green'}">${h.due>0?fmt(h.due):'Adv '+fmt(-h.due)}</span>
       ${h.due>0?`<button class="act" onclick="openSettle('${h.vendor.replace(/'/g,"\\'")}',${h.due})">Settle</button>`:''}</div>`).join('')}
     <p class="muted" style="font-size:12px;margin:8px 0 0">Credit purchases add to the due without touching bank/cash. Settling deducts the account you pay from.</p></div>`:'';})()}
+  ${(()=>{const list=(D.hvendor_list||[]);
+    return `<div class="card"><div class="ctitle"><span>Household Vendors</span><button class="act" onclick="openHVendorForm()">+ Add vendor</button></div>
+    ${list.length===0?'<p class="muted" style="font-size:14px;margin:0">No vendors saved yet. Add your fixed shops/vendors — they appear in the expense form, and credit dues track per vendor.</p>':
+    list.map(v=>{const h=(D.household_vendors||[]).find(x=>x.vendor===v.name);const due=h?h.due:0;
+      return `<div class="erow"><button class="emain" style="background:none;border:none;text-align:left;cursor:pointer;font:inherit;padding:0" onclick="showHVendor('${jsStr(v.name)}')"><span class="etitle">${escH(v.name)}</span>
+      <span class="esub">${v.phone?escH(v.phone)+' · ':''}${due>0?'Due '+fmt(due):due<0?'Advance '+fmt(-due):'No due'} · tap for statement</span></button>
+      ${due>0?`<button class="act" onclick="openSettle('${jsStr(v.name)}',${due})">Settle</button>`:''}
+      <button class="ghost" onclick="openHVendorForm(${v.id})" aria-label="Edit vendor">✎</button>
+      <button class="ghost" onclick="delHVendor(${v.id})" aria-label="Delete vendor">✕</button></div>`;}).join('')}
+    </div>`;})()}
   ${(()=>{const vm={};ENTRIES.filter(e=>(e.kind==='expense'||e.kind==='refund')&&e.vendor&&e.date>=range.start&&e.date<range.end)
       .forEach(e=>{const k=e.vendor.trim();vm[k]=(vm[k]||0)+(e.kind==='refund'?-(+e.amount||0):(+e.amount||0));});
     const vs=Object.entries(vm).sort((a,b)=>b[1]-a[1]);
@@ -853,6 +863,31 @@ function renderExpenses(){
   <div class="card"><div id="expList">${expListHTML()}</div></div>`;
 }
 async function delEntry(id){if(confirm('Delete this entry? Account balance will restore.')){await api('/api/entries/'+id,{method:'DELETE'});load();}}
+const escH=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const jsStr=s=>String(s??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
+function openHVendorForm(id){
+  const v=id!=null?(D.hvendor_list||[]).find(x=>x.id===id):null;
+  $('#dlgTitle').textContent=v?'Edit Vendor':'Add Vendor';
+  $('#dlgBody').innerHTML=`<form id="hvForm" method="dialog">
+    <label><span class="lb">Vendor Name</span><input name="name" required value="${v?escH(v.name):''}" placeholder="e.g. Sharma Kirana Store"></label>
+    <label><span class="lb">Phone (optional)</span><input name="phone" value="${v?escH(v.phone||''):''}"></label>
+    ${v?'<p class="muted" style="font-size:12px;margin:0 0 10px">Renaming updates all past entries, so credit due history stays linked.</p>':''}
+    <button class="btn" type="submit" style="width:100%">${v?'Save changes':'Add vendor'}</button></form>`;
+  $('#hvForm').onsubmit=async ev=>{ev.preventDefault();
+    const data=Object.fromEntries(new FormData(ev.target).entries());
+    data.name=(data.name||'').trim(); data.phone=(data.phone||'').trim();
+    if(!data.name){alert('Enter the vendor name.');return;}
+    const r=await api(v?'/api/hvendors/'+v.id:'/api/hvendors',
+      {method:v?'PUT':'POST',body:JSON.stringify(data)});
+    if(r&&r.error){alert(r.error);return;}
+    addDlg.close(); load();};
+  openDlg();
+}
+async function delHVendor(id){
+  const v=(D.hvendor_list||[]).find(x=>x.id===id); if(!v)return;
+  if(!confirm(`Delete vendor "${v.name}" from the list? Past entries and any credit due stay as they are.`))return;
+  await api('/api/hvendors/'+id,{method:'DELETE'}); load();
+}
 function openSettle(vendor,due){
   const esc=String(vendor).replace(/"/g,'&quot;');
   $('#dlgTitle').textContent='Settle · '+vendor;
@@ -1726,7 +1761,8 @@ const accOpts=()=>(D&&D.accounts||[]).filter(a=>['Savings','Current','Cash','Cre
 const spendableAccOpts=()=>(D&&D.accounts||[]).filter(a=>['Savings','Current','Cash'].includes(a.type)).map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
 const allAccOpts=()=>(D&&D.accounts||[]).map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
 const vendorOpts=()=>(D&&D.vendors||[]).map(v=>`<option value="${v.id}">${v.name}</option>`).join('');
-const vendorNameOpts=()=>[...new Set([...(D&&D.vendors||[]).map(v=>v.name),
+const vendorNameOpts=()=>[...new Set([...(D&&D.hvendor_list||[]).map(v=>v.name),
+  ...(D&&D.vendors||[]).map(v=>v.name),
   ...ENTRIES.filter(e=>e.vendor).map(e=>e.vendor)])].sort()
   .map(n=>`<option value="${String(n).replace(/"/g,'&quot;')}">`).join('');
 const catOpts=(list,sel)=>list.map(c=>`<option ${sel===c?'selected':''}>${c}</option>`).join('');
@@ -1762,6 +1798,39 @@ async function saveNewVendor(btn){
   }catch(e){alert('Could not add vendor. Try again.');}
   btn.disabled=false;
 }
+const hvendorOpts=sel=>{
+  const names=(D&&D.hvendor_list||[]).map(v=>v.name);
+  if(sel&&!names.includes(sel))names.push(sel);
+  return `<option value="">— No vendor —</option>`+
+    names.map(n=>`<option value="${escH(n)}" ${n===sel?'selected':''}>${escH(n)}</option>`).join('');
+};
+const newHVendorHTML=()=>`<div style="margin:-4px 0 10px">
+  <button type="button" class="btn-line" style="width:100%" onclick="toggleNewVendor(this)">+ New vendor</button>
+  <div class="nvBox hidden" style="border:1px dashed var(--border);border-radius:12px;padding:10px;margin-top:8px">
+    <label><span class="lb">New vendor name</span><input class="hv-name" placeholder="e.g. Sharma Kirana Store"></label>
+    <label><span class="lb">Phone (optional)</span><input class="hv-phone"></label>
+    <button type="button" class="btn" style="width:100%" onclick="saveNewHVendor(this)">Add vendor &amp; select</button>
+  </div></div>`;
+async function saveNewHVendor(btn){
+  const box=btn.closest('.nvBox');
+  const name=(box.querySelector('.hv-name').value||'').trim();
+  if(!name){alert('Enter the vendor name.');return;}
+  const phone=(box.querySelector('.hv-phone').value||'').trim();
+  btn.disabled=true;
+  try{
+    const v=await api('/api/hvendors',{method:'POST',body:JSON.stringify({name,phone})});
+    if(v&&v.error){alert(v.error);btn.disabled=false;return;}
+    if(D){D.hvendor_list=D.hvendor_list||[];
+      if(!D.hvendor_list.some(x=>x.id===v.id)){D.hvendor_list.push(v);
+        D.hvendor_list.sort((a,b)=>a.name.localeCompare(b.name));}}
+    const form=btn.closest('form');
+    if(form){const sel=form.querySelector('select[name=vendor]');
+      if(sel){sel.innerHTML=hvendorOpts(v.name);sel.value=v.name;}}
+    box.classList.add('hidden');
+    box.querySelector('.hv-name').value='';box.querySelector('.hv-phone').value='';
+  }catch(e){alert('Could not add vendor. Try again.');}
+  btn.disabled=false;
+}
 let ADD_TYPE='expense', ADD_PRESET={};
 const TITLES={expense:'Daily Expense',money_in:'Money In',transfer:'Transfer (own accounts)',adjustment:'Adjustment',
   purchase:'Construction Purchase',payment:'Construction Payment',
@@ -1769,7 +1838,8 @@ const TITLES={expense:'Daily Expense',money_in:'Money In',transfer:'Transfer (ow
   investment:'Investment',asset:'Asset',loan:'Loan',udhaar:'Udhaar Entry',recurring:'Recurring Item',budget:'Set Budget'};
 const F=()=>({
  expense:`<label><span class="lb">Date</span><input name="date" type="date" value="${today()}"></label><label><span class="lb">Description</span><input name="description" required></label>
-   <label><span class="lb">Vendor / Paid to (optional)</span><input name="vendor" list="vendorNames" placeholder="Shop or person name"><datalist id="vendorNames">${vendorNameOpts()}</datalist></label>
+   <label><span class="lb">Vendor / Paid to (optional)</span><select name="vendor">${hvendorOpts(ADD_PRESET.vendor||'')}</select></label>
+   ${newHVendorHTML()}
    <label><span class="lb">Category</span><select name="category">${catOpts(DAILY_CATS)}</select></label>
    <label><span class="lb">Amount ₹</span><input name="amount" type="number" step="0.01" required></label>
    <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px"><input type="checkbox" name="credit" style="width:auto;margin:2px 0 0" onchange="document.getElementById('paidFromWrap').classList.toggle('hidden',this.checked)"> <span><b>On credit — pay later</b><br><span class="muted">For fixed vendors you settle later. Nothing is deducted now; amount adds to that vendor's due. Vendor name required.</span></span></label>

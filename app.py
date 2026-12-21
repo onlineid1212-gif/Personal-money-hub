@@ -76,6 +76,8 @@ CREATE TABLE IF NOT EXISTS budgets(
   id INTEGER PRIMARY KEY, scope TEXT, category TEXT, amount REAL,
   UNIQUE(scope, category));
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS household_vendors(
+  id INTEGER PRIMARY KEY, name TEXT UNIQUE, phone TEXT);
 """
 
 
@@ -92,6 +94,15 @@ def db():
             cols = [r[1] for r in g.db.execute(f"PRAGMA table_info({table})")]
             if col not in cols:
                 g.db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
+        # one-time backfill of managed household vendors from existing
+        # entry vendor names (flagged, so a deleted vendor stays deleted)
+        if not g.db.execute("SELECT 1 FROM settings WHERE key='hvendors_backfilled'").fetchone():
+            g.db.execute(
+                "INSERT OR IGNORE INTO household_vendors(name) "
+                "SELECT DISTINCT TRIM(vendor) FROM entries "
+                "WHERE vendor IS NOT NULL AND TRIM(vendor) != ''")
+            g.db.execute("INSERT INTO settings(key, value) "
+                         "VALUES('hvendors_backfilled', '1')")
         g.db.commit()
     return g.db
 
@@ -285,6 +296,61 @@ def entries_update(rid):
 @login_required
 def entries_delete(rid):
     db().execute("DELETE FROM entries WHERE id=?", (rid,))
+    db().commit()
+    return jsonify({"ok": True})
+
+
+# ---------------------------------------------------------------- household vendors
+@app.get("/api/hvendors")
+@login_required
+def hvendors_list():
+    return jsonify(rows("SELECT * FROM household_vendors ORDER BY name"))
+
+
+@app.post("/api/hvendors")
+@login_required
+def hvendors_create():
+    d = request.json or {}
+    name = (d.get("name") or "").strip()
+    if not name:
+        return jsonify({"error": "Vendor name is required."}), 400
+    existing = one("SELECT * FROM household_vendors WHERE name=?", (name,))
+    if existing:
+        return jsonify(existing)
+    cur = db().execute("INSERT INTO household_vendors(name, phone) VALUES(?,?)",
+                       (name, (d.get("phone") or "").strip() or None))
+    db().commit()
+    return jsonify(one("SELECT * FROM household_vendors WHERE id=?",
+                       (cur.lastrowid,))), 201
+
+
+@app.put("/api/hvendors/<int:rid>")
+@login_required
+def hvendors_update(rid):
+    d = request.json or {}
+    old = one("SELECT * FROM household_vendors WHERE id=?", (rid,))
+    if not old:
+        return jsonify({"error": "Vendor not found."}), 404
+    name = (d.get("name") or "").strip() or old["name"]
+    clash = one("SELECT * FROM household_vendors WHERE name=? AND id!=?",
+                (name, rid))
+    if clash:
+        return jsonify({"error": f'Vendor "{name}" already exists.'}), 400
+    phone = (d.get("phone") or "").strip() or None if "phone" in d else old["phone"]
+    db().execute("UPDATE household_vendors SET name=?, phone=? WHERE id=?",
+                 (name, phone, rid))
+    if name != old["name"]:
+        db().execute("UPDATE entries SET vendor=? WHERE vendor=?",
+                     (name, old["name"]))
+    db().commit()
+    return jsonify(one("SELECT * FROM household_vendors WHERE id=?", (rid,)))
+
+
+@app.delete("/api/hvendors/<int:rid>")
+@login_required
+def hvendors_delete(rid):
+    # list only: past entries and credit dues stay untouched
+    db().execute("DELETE FROM household_vendors WHERE id=?", (rid,))
     db().commit()
     return jsonify({"ok": True})
 
@@ -775,6 +841,7 @@ def dashboard():
         "assets_total": assets_total, "loans_total": loans_total,
         "vendors": vends, "vendor_due": vendor_due, "udhaar": people,
         "household_vendors": household_vendors, "household_due": household_due,
+        "hvendor_list": rows("SELECT * FROM household_vendors ORDER BY name"),
         "to_receive": to_receive, "liquid": liquid, "net_worth": net_worth,
         "construction": {"budget": c_budget, "area": c_area, "spent": c_spent,
                          "per_sqft": (c_spent / c_area) if c_area else 0,
@@ -812,7 +879,8 @@ def export_csv():
 @login_required
 def backup():
     data = {t: rows(f"SELECT * FROM {t}") for t in
-            list(EXPORTS.values()) + ["vendors", "recurring", "budgets", "settings"]}
+            list(EXPORTS.values()) + ["vendors", "recurring", "budgets", "settings",
+                                      "household_vendors"]}
     from flask import Response
     return Response(json.dumps(data, indent=1), mimetype="application/json",
                     headers={"Content-Disposition": "attachment; filename=money-hub-backup.json"})
@@ -823,7 +891,7 @@ def backup():
 def import_json():
     data = request.json or {}
     for table, items in data.items():
-        if table not in list(EXPORTS.values()) + ["vendors", "recurring", "budgets", "settings"]:
+        if table not in list(EXPORTS.values()) + ["vendors", "recurring", "budgets", "settings", "household_vendors"]:
             continue
         for item in items:
             cols = list(item.keys())
