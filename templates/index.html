@@ -390,17 +390,17 @@ function billItem(g){
   sub.push(g.lines.map(l=>l.item||'Item').join(', '));
   return {date:g.date,id:Math.max(...g.lines.map(l=>l.id)),ord:1,txn:'bill',
     billKey:g.key,title:`Purchase · ${vName(g.vendor_id)} · ${g.lines.length} items`,
-    sub:sub.join(' · '),amount:g.total,sign:0};
+    sub:sub.join(' · '),amount:g.total,sign:0,photo:g.photo||null};
 }
 function allItems(){
   const items=[];
-  for(const e of ENTRIES)items.push({date:e.date,id:e.id,ord:2,txn:'entry',title:entryTitle(e),sub:entrySub(e),amount:+e.amount||0,sign:entrySign(e)});
+  for(const e of ENTRIES)items.push({date:e.date,id:e.id,ord:2,txn:'entry',title:entryTitle(e),sub:entrySub(e),amount:+e.amount||0,sign:entrySign(e),photo:e.photo||null});
   for(const g of groupPurchases(PURCHASES)){
     if(g.lines.length>1){items.push(billItem(g));continue;}
     const p=g.lines[0], sub=[dateLabel(p.date)];
     if(p.qty!=null&&p.qty!=='')sub.push(`${p.qty} ${p.unit||''} @ ${fmt(p.rate)}`);
     if(p.bill_no)sub.push('Bill '+p.bill_no);
-    items.push({date:p.date,id:p.id,ord:1,txn:'purchase',title:`${p.item||'Purchase'} · ${vName(p.vendor_id)}`,sub:sub.join(' · '),amount:+p.amount||0,sign:0});}
+    items.push({date:p.date,id:p.id,ord:1,txn:'purchase',title:`${p.item||'Purchase'} · ${vName(p.vendor_id)}`,sub:sub.join(' · '),amount:+p.amount||0,sign:0,photo:p.photo||null});}
   for(const p of PAYMENTS){const sub=[dateLabel(p.date)];
     if(aName(p.account_id))sub.push(aName(p.account_id));if(p.mode)sub.push(p.mode);
     if(p.notes)sub.push(p.notes);
@@ -414,13 +414,20 @@ function allItems(){
     items.push({date:r.date,id:r.id,ord:1,txn:'return',title:`Return · ${r.item||'item'} · ${vName(r.vendor_id)}`,sub:sub.join(' · '),amount:+r.amount||0,sign:1});}
   return items.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.ord-a.ord)||(b.id-a.id));
 }
+function photoBtnHTML(photo){
+  return photo?`<a class="ghost" href="/uploads/${encodeURIComponent(photo)}" target="_blank" rel="noopener" aria-label="View bill photo" style="text-decoration:none">📷</a>`:'';
+}
+function photoFieldHTML(photo){
+  return `${photo?`<a href="/uploads/${encodeURIComponent(photo)}" target="_blank" rel="noopener"><img src="/uploads/${encodeURIComponent(photo)}" alt="Bill photo" style="max-width:100%;max-height:220px;border-radius:12px;margin-bottom:10px;display:block"></a>`:''}
+    <label><span class="lb">Bill photo${photo?' (leave empty to keep existing)':''}</span><input type="file" id="photoFile" accept="image/*"></label>`;
+}
 function rowHTML(it){
   const amt=(it.sign>0?'+':it.sign<0?'−':'')+fmt(Math.abs(it.amount));
   const cls=it.sign>0?'green':it.sign<0?'':'muted';
   const btns=it.txn==='bill'
     ?`<button class="ghost" onclick="openBillEdit('${encodeURIComponent(it.billKey)}')" aria-label="Edit bill">✎</button><button class="ghost" onclick="delBill('${encodeURIComponent(it.billKey)}')" aria-label="Delete bill">✕</button>`
     :it.txn?`<button class="ghost" onclick="openTxnEdit('${it.txn}',${it.id})" aria-label="Edit transaction">✎</button><button class="ghost" onclick="delTxn('${it.txn}',${it.id})" aria-label="Delete transaction">✕</button>`:'';
-  return `<div class="erow"><span class="emain"><span class="etitle">${it.title}</span><span class="esub">${it.sub}</span></span><span class="eamt ${cls}">${amt}</span>${btns}</div>`;
+  return `<div class="erow"><span class="emain"><span class="etitle">${it.title}</span><span class="esub">${it.sub}</span></span><span class="eamt ${cls}">${amt}</span>${photoBtnHTML(it.photo)}${btns}</div>`;
 }
 async function delTxn(kind,id){
   const label=kind==='purchase'?'purchase':kind==='payment'?'payment':kind==='return'?'return (and its refund payment, if any)':'entry';
@@ -450,7 +457,7 @@ function openBillEdit(encKey){
     <div id="billLines"></div>
     <button type="button" class="btn-line" style="width:100%;margin-bottom:10px" onclick="addBillLine()">+ Add line (more items in same bill)</button>
     <div style="display:flex;justify-content:space-between;font-size:16px;margin-bottom:12px"><span class="muted" style="font-weight:700">Bill total</span><b id="billTotal">₹0</b></div>
-    <label><span class="lb">Bill photo (leave empty to keep existing)</span><input type="file" id="photoFile" accept="image/*"></label>
+    ${photoFieldHTML(g.photo)}
     <button class="btn" type="submit" style="width:100%">Save bill</button>
     <button class="btn-line" type="button" style="width:100%;margin-top:8px;color:var(--due)" onclick="delBill('${encodeURIComponent(g.key)}')">Delete whole bill (${g.lines.length} items)</button></form>`;
   const form=$('#billEditForm');
@@ -512,7 +519,8 @@ function openTxnEdit(kind,id){
     `<label><span class="lb">${o.kind==='refund'?'Refund To':o.kind==='expense'||o.kind==='settle'?'Paid From':'Account'}</span><select name="account_id">${o.kind==='refund'?spendableAccOpts():o.kind==='expense'||o.kind==='settle'?accOpts():allAccOpts()}</select></label>
     ${o.kind==='transfer'?`<label><span class="lb">To</span><select name="to_account_id">${allAccOpts()}</select></label>`:''}
     <label><span class="lb">Mode</span><select name="mode">${catOpts(MODES,o.mode||'UPI')}</select></label>`}
-    <label><span class="lb">Notes</span><input name="notes" value="${esc(o.notes)}"></label>`;
+    <label><span class="lb">Notes</span><input name="notes" value="${esc(o.notes)}"></label>
+    ${photoFieldHTML(o.photo)}`;
   }else if(kind==='purchase'){
     title='Edit Purchase';
     fields=`<label><span class="lb">Date</span><input name="date" type="date" value="${o.date||''}"></label>
@@ -524,7 +532,7 @@ function openTxnEdit(kind,id){
     <label><span class="lb">Unit</span><select name="unit">${catOpts([...new Set([o.unit||'bags',...UNITS])],o.unit||'bags')}</select></label>
     <label><span class="lb">Rate ₹</span><input name="rate" type="number" step="0.01" required value="${o.rate??''}"></label>
     <label><span class="lb">Bill No</span><input name="bill_no" value="${esc(o.bill_no)}"></label>
-`;
+    ${photoFieldHTML(o.photo)}`;
   }else if(kind==='return'){
     title='Edit Return';
     fields=`<label><span class="lb">Date</span><input name="date" type="date" value="${o.date||''}"></label>
@@ -571,6 +579,7 @@ function openTxnEdit(kind,id){
     }
     if(kind==='entry'&&o.kind==='refund'&&o.credit&&!(data.vendor||'').trim()){
       alert('Vendor name is required for a refund against credit due.');return;}
+    const newPhoto=await uploadPhoto(); if(newPhoto)data.photo=newPhoto;
     await api(`/api/${kind==='entry'?'entries':kind+'s'}/${id}`,{method:'PUT',body:JSON.stringify(data)});
     addDlg.close(); load();};
   openDlg();
@@ -898,7 +907,7 @@ function renderHVendor(){
       const it={txn:'entry',id:e.id,
         title:e.kind==='settle'?`Settlement${e.mode?' ('+e.mode+')':''}`:e.kind==='refund'?`Refund · ${e.description||e.category||'returned item'}`:(e.description||e.category||'Credit purchase'),
         sub:dateLabel(e.date)+(e.kind==='settle'?(aName(e.account_id)?' · '+aName(e.account_id):''):e.kind==='refund'?' · Against credit due':(e.category?' · '+e.category:' · On credit')),
-        amount:Math.abs(+e.amount||0),sign:e.kind==='expense'?0:1};
+        amount:Math.abs(+e.amount||0),sign:e.kind==='expense'?0:1,photo:e.photo||null};
       return rowHTML(it)+`<p class="runbal">Balance due after: ${fmt(r.running)}</p>`;}).join('')}
   </div>`;
 }
@@ -1037,7 +1046,7 @@ function billRowHTML(g){
     <button class="emain" style="background:none;border:none;text-align:left;font:inherit;color:var(--text);cursor:pointer;padding:0" onclick="this.closest('.billwrap').querySelector('.billlines').classList.toggle('hidden')" aria-label="Show bill items">
       <span class="etitle">Bill${g.bill_no?' '+g.bill_no:''} · ${g.lines.length} items ▾</span>
       <span class="esub">${dateLabel(g.date)} · tap to view items</span></button>
-    <span class="eamt muted">${fmt(g.total)}</span>
+    <span class="eamt muted">${fmt(g.total)}</span>${photoBtnHTML(g.photo)}
     <button class="ghost" onclick="openBillEdit('${encodeURIComponent(g.key)}')" aria-label="Edit bill">✎</button>
     <button class="ghost" onclick="delBill('${encodeURIComponent(g.key)}')" aria-label="Delete bill">✕</button></div>
     <div class="billlines hidden">${lines}</div></div>`;
@@ -1068,7 +1077,7 @@ function renderVendor(){
     [...rows].reverse().map(r=>{
       if(r.kind==='bill')return billRowHTML(r.obj)+`<p class="runbal">Balance due after: ${fmt(r.running)}</p>`;
       const it=r.kind==='purchase'
-        ?{txn:'purchase',id:r.obj.id,date:r.obj.date,title:`${r.obj.item||'Purchase'}${r.obj.qty!=null&&r.obj.qty!==''?` (${r.obj.qty} ${r.obj.unit||''} @ ${fmt(r.obj.rate)})`:''}${r.obj.bill_no?' · Bill '+r.obj.bill_no:''}`,sub:dateLabel(r.obj.date),amount:+r.obj.amount||0,sign:0}
+        ?{txn:'purchase',id:r.obj.id,date:r.obj.date,photo:r.obj.photo||null,title:`${r.obj.item||'Purchase'}${r.obj.qty!=null&&r.obj.qty!==''?` (${r.obj.qty} ${r.obj.unit||''} @ ${fmt(r.obj.rate)})`:''}${r.obj.bill_no?' · Bill '+r.obj.bill_no:''}`,sub:dateLabel(r.obj.date),amount:+r.obj.amount||0,sign:0}
         :r.kind==='return'
         ?{txn:'return',id:r.obj.id,date:r.obj.date,title:`Return · ${r.obj.item||'item'}${r.obj.qty!=null&&r.obj.qty!==''?` (${r.obj.qty} ${r.obj.unit||''} @ ${fmt(r.obj.rate)})`:''}${r.obj.bill_no?' · Bill '+r.obj.bill_no:''}`,sub:dateLabel(r.obj.date)+' · '+(r.obj.refund_account_id?'Refund to '+aName(r.obj.refund_account_id):'Adjusted against due'),amount:+r.obj.amount||0,sign:1}
         :{txn:'payment',id:r.obj.id,date:r.obj.date,title:`${+r.obj.amount<0?'Refund received':'Payment'}${r.obj.mode?' ('+r.obj.mode+')':''}`,sub:dateLabel(r.obj.date)+(aName(r.obj.account_id)?' · '+aName(r.obj.account_id):'')+(r.obj.notes?' · '+r.obj.notes:''),amount:+r.obj.amount||0,sign:+r.obj.amount<0?1:-1};
@@ -1152,7 +1161,7 @@ function renderAccount(){
     ${rows.length===0?'<p class="muted" style="font-size:14px;margin:0">No entries for this account yet.</p>':
     [...rows].reverse().map(r=>{
       const it=r.kind==='entry'
-        ?{txn:'entry',id:r.obj.id,title:entryTitle(r.obj),sub:entrySub(r.obj),amount:Math.abs(+r.obj.amount||0),sign:r.delta>0?1:r.delta<0?-1:0}
+        ?{txn:'entry',id:r.obj.id,title:entryTitle(r.obj),sub:entrySub(r.obj),amount:Math.abs(+r.obj.amount||0),sign:r.delta>0?1:r.delta<0?-1:0,photo:r.obj.photo||null}
         :{txn:'payment',id:r.obj.id,title:(+r.obj.amount<0?'Refund received · ':'Payment · ')+vName(r.obj.vendor_id),sub:dateLabel(r.obj.date)+(r.obj.mode?' · '+r.obj.mode:'')+(r.obj.notes?' · '+r.obj.notes:''),amount:Math.abs(+r.obj.amount||0),sign:r.delta>0?1:r.delta<0?-1:0};
       return rowHTML(it)+`<p class="runbal">Balance after: ${fmt(r.running)}</p>`;}).join('')}
   </div>`;
